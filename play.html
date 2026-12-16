@@ -103,14 +103,14 @@
 
   .card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
 
-  .p-card {
+    .p-card {
   background: var(--card-dark);
   border: 1px solid var(--glass-border);
   border-radius: 8px;
   padding: 18px;
   text-align: center;
   cursor: pointer;
-  transition: 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s, filter 0.2s;
   min-height: 128px; /* taller */
   display: flex;
   flex-direction: column;
@@ -125,6 +125,39 @@
   line-height: 1.1;
 }
   .c-note { font-size: 0.85rem; color: var(--theme-green); font-style: italic; margin-top: 5px; }
+
+    /* --- CARD LOCK BUTTONS --- */
+    /* --- CARD LOCK BUTTONS --- */
+  .lock-btn {
+    position: absolute; top: 7px; right: 7px;
+    width: 32px; height: 32px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: transparent;
+    border: none; border-radius: 50%;
+    color: var(--text-dim);
+    opacity: 0.4;
+    cursor: pointer; z-index: 3;
+    transition: color 0.25s, opacity 0.25s, background 0.25s, filter 0.25s;
+  }
+  .lock-btn svg { width: 20px; height: 20px; display: block; }
+  .lock-btn:hover { opacity: 0.9; color: #fff; background: rgba(255,255,255,0.06); }
+
+  .lock-btn.locked {
+    opacity: 1;
+    color: var(--theme-green);
+    background: rgba(255,255,255,0.04);
+    filter: drop-shadow(0 0 4px var(--theme-green));
+    animation: lockPulse 2.4s ease-in-out infinite;
+  }
+  @keyframes lockPulse {
+    0%, 100% { filter: drop-shadow(0 0 3px var(--theme-green)); }
+    50%      { filter: drop-shadow(0 0 8px var(--theme-green)); }
+  }
+
+  .p-card.is-locked {
+    border-color: var(--theme-green);
+    box-shadow: 0 0 10px rgba(255,255,255,0.03) inset, 0 0 12px var(--theme-green);
+  }
 
     /* --- CASINO ROLL ANIMATION --- */
   
@@ -323,10 +356,10 @@
     }
   }
 
-  @keyframes cardRollBlur {
-    0%   { transform: translateY(-6px); filter: blur(0.4px); opacity: 0.88; }
-    50%  { transform: translateY(6px);  filter: blur(1.4px); opacity: 1; }
-    100% { transform: translateY(-6px); filter: blur(0.4px); opacity: 0.88; }
+    @keyframes cardRollBlur {
+    0%   { transform: translateY(-6px); opacity: 0.88; }
+    50%  { transform: translateY(6px);  opacity: 1; }
+    100% { transform: translateY(-6px); opacity: 0.88; }
   }
 
   @keyframes cardLightSweep {
@@ -1000,26 +1033,30 @@ body::after {
   </div>
 
   <div class="glass-box">
-    <div class="card-grid">
+        <div class="card-grid">
       <div class="p-card anim-hover anim-click" id="card-mode" onclick="safeCall('roll', 'mode', 'gameModes', 'modeNote')">
+        <button class="lock-btn" id="lock-mode" title="Lock Game Mode" onclick="event.stopPropagation(); safeCall('toggleCardLock', 'mode')">🔓</button>
         <div class="c-lbl">Game Mode</div>
         <div class="c-val" id="val-mode">-</div>
         <div class="c-note" id="note-mode"></div>
       </div>
-      
+
       <div class="p-card anim-hover anim-click" id="card-side" onclick="safeCall('roll', 'side', 'sides', 'sideNote')">
+        <button class="lock-btn" id="lock-side" title="Lock Side Quest" onclick="event.stopPropagation(); safeCall('toggleCardLock', 'side')">🔓</button>
         <div class="c-lbl">Side Quest</div>
         <div class="c-val" id="val-side">-</div>
         <div class="c-note" id="note-side"></div>
       </div>
-      
+
       <div class="p-card anim-hover anim-click" id="card-points" onclick="safeCall('roll', 'points', 'points', 'pointsNote')" style="min-height:80px">
+        <button class="lock-btn" id="lock-points" title="Lock Points" onclick="event.stopPropagation(); safeCall('toggleCardLock', 'points')">🔓</button>
         <div class="c-lbl">Points</div>
         <div class="c-val" id="val-points">-</div>
         <div class="c-note" id="note-points"></div>
       </div>
-      
+
       <div class="p-card anim-hover anim-click" id="card-sp" onclick="safeCall('roll', 'sp', 'sp', 'spNote')" style="min-height:80px">
+        <button class="lock-btn" id="lock-sp" title="Lock SP" onclick="event.stopPropagation(); safeCall('toggleCardLock', 'sp')">🔓</button>
         <div class="c-lbl">SP</div>
         <div class="c-val" id="val-sp">-</div>
         <div class="c-note" id="note-sp"></div>
@@ -1184,15 +1221,23 @@ body::after {
     document.body.addEventListener('mouseover', reportInteraction);
     document.body.addEventListener('click', reportInteraction);
 
-    function reportInteraction(e) {
+        function reportInteraction(e) {
         let t = e.target.closest('button, input, select, .p-card, .g-dot, .token-center');
-        if (t && t.id) {
-            window.parent.postMessage({
-                type: 'INTERACTION_REPORT',
-                id: t.id,
-                action: e.type === 'click' ? 'click' : 'hover'
-            }, '*');
+        if (!t || !t.id) return;
+
+        /* hover: only report when the target changes, and at most 4x per second */
+        if (e.type === 'mouseover') {
+            const now = performance.now();
+            if (t.id === window._lastHoverId || now - (window._lastHoverReport || 0) < 250) return;
+            window._lastHoverId = t.id;
+            window._lastHoverReport = now;
         }
+
+        window.parent.postMessage({
+            type: 'INTERACTION_REPORT',
+            id: t.id,
+            action: e.type === 'click' ? 'click' : 'hover'
+        }, '*');
     }
 
     function handlePeerInteraction(data) {
@@ -1270,20 +1315,26 @@ amp.gain.exponentialRampToValueAtTime(0.0001, when + dur);
     osc.stop(when + dur + 0.02);
 }
 
+const _noiseCache = {};
+function getCachedNoise(dur) {
+    const k = dur.toFixed(3);
+    return _noiseCache[k] || (_noiseCache[k] = createNoiseBuffer(dur));
+}
+
 function playNoiseBurst({ when = 0, dur = 0.08, gain = 0.015, highpass = 900 }) {
     const ctx = getSfxCtx();
     const src = ctx.createBufferSource();
     const filter = ctx.createBiquadFilter();
     const amp = ctx.createGain();
 
-    src.buffer = createNoiseBuffer(dur);
+    src.buffer = getCachedNoise(dur);
     filter.type = 'highpass';
     filter.frequency.value = highpass;
 
     const outGain = Math.max(0.0001, gain * SFX_MASTER);
 
-amp.gain.setValueAtTime(outGain, when);
-amp.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    amp.gain.setValueAtTime(outGain, when);
+    amp.gain.exponentialRampToValueAtTime(0.0001, when + dur);
 
     src.connect(filter);
     filter.connect(amp);
@@ -1572,16 +1623,17 @@ function playRollDecisionChime(when, flavor = 'play') {
 
 function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}) {
     const ctx = getSfxCtx();
+
+    /* a suspended audio context queues every tick, then dumps them all at once later */
+    if (ctx.state !== 'running') return;
+
     const startAt = ctx.currentTime + (delayMs / 1000);
     const totalSec = Math.max(0.14, durationMs / 1000);
 
-    /* lots of quick ticks early, slower ticks near the end */
-    const tickCount = Math.max(8, Math.round(durationMs / 60));
+    const tickCount = Math.min(24, Math.max(8, Math.round(durationMs / 60)));
 
     for (let i = 0; i < tickCount; i++) {
         const p = tickCount === 1 ? 1 : (i / (tickCount - 1));
-
-        /* dense at start, more spaced at end */
         const t = totalSec * 0.84 * Math.pow(p, 1.75);
         playRollTick(startAt + t, flavor);
     }
@@ -1631,20 +1683,20 @@ function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}
         if(window.recState) renderDots(window.recState.dots || {});
     }
 
-    db.ref('dashboard').on('value', snap => {
+            db.ref('dashboard').on('value', snap => {
         window.dashState = snap.val() || {}; 
         const s = window.dashState;
+        if (typeof renderLockIcons === 'function') renderLockIcons();
         ['mode','side','points','sp'].forEach(k => {
-    const cardEl = document.getElementById('card-' + k);
-    const isRolling = cardEl && cardEl.classList.contains('rolling');
+            const isRolling = window.activeRollingCards && window.activeRollingCards.has(k);
 
-    if (!isRolling && document.getElementById('val-'+k)) {
-        document.getElementById('val-'+k).innerText = s[k] || '-';
-    }
-    if (!isRolling && document.getElementById('note-'+k)) {
-        document.getElementById('note-'+k).innerText = s[k+'Note'] || '';
-    }
-});
+            if (!isRolling && document.getElementById('val-'+k)) {
+                document.getElementById('val-'+k).innerText = s[k] || '-';
+            }
+            if (!isRolling && document.getElementById('note-'+k)) {
+                document.getElementById('note-'+k).innerText = s[k+'Note'] || '';
+            }
+        });
         if(s.points) {
             let ptsInput = document.getElementById('chal-points-input');
             if(ptsInput && document.activeElement !== ptsInput) ptsInput.value = s.points;
@@ -2366,13 +2418,18 @@ function launchConfetti(targetEl) {
     }, 2200);
 }
 
+window.rollTokens = window.rollTokens || {};
+
 function animateRollCard(key, listKey, finalPick, duration = 2200, delay = 0) {
     const list = getList(listKey).map(normalizeEntry);
     const reel = list.length ? list : [normalizeEntry(finalPick)];
     const card = document.getElementById('card-' + key);
+    const token = (window.rollTokens[key] = (window.rollTokens[key] || 0) + 1);
 
     return new Promise(resolve => {
         setTimeout(() => {
+            if (window.rollTokens[key] !== token) { resolve(null); return; }
+
             if (card) {
                 card.classList.remove('selected');
                 card.classList.add('rolling');
@@ -2384,10 +2441,14 @@ function animateRollCard(key, listKey, finalPick, duration = 2200, delay = 0) {
             const target = normalizeEntry(finalPick);
 
             function tick(now) {
+                if (window.rollTokens[key] !== token) {
+                    if (card) card.classList.remove('rolling');
+                    resolve(null);
+                    return;
+                }
+
                 const elapsed = now - start;
                 const progress = Math.min(elapsed / duration, 1);
-
-                /* fast start, smooth slow-down near the end */
                 const interval = 45 + Math.pow(progress, 3) * 320;
 
                 if (elapsed >= nextSwapAt) {
@@ -2421,6 +2482,11 @@ window.lastRollCommandId = null;
 window.rollListenerReady = false;
 window.activeRollingCards = window.activeRollingCards || new Set();
 
+/* server-synced clock so every device agrees on "now" */
+window.serverOffset = 0;
+db.ref('.info/serverTimeOffset').on('value', s => { window.serverOffset = s.val() || 0; });
+function serverNow() { return Date.now() + window.serverOffset; }
+
 function isCardRolling(key) {
     return window.activeRollingCards.has(key);
 }
@@ -2450,8 +2516,8 @@ function buildRollCommand(defs) {
     return {
         id: 'roll-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
         sourceId: window.rollClientId,
-        createdAt: Date.now(),
-        startAt: Date.now() + 120,
+        createdAt: serverNow(),
+        startAt: serverNow() + 150,
         cards
     };
 }
@@ -2461,63 +2527,112 @@ function playRollCommand(command) {
         return Promise.resolve();
     }
 
+    /* ignore stale commands (reconnect replays, late deliveries) */
+    if (serverNow() - (command.createdAt || 0) > 3000) return Promise.resolve();
+
     const cardsToPlay = command.cards.filter(cardCfg => !isCardRolling(cardCfg.key));
-    
     if (!cardsToPlay.length) return Promise.resolve();
 
-    const sharedDelay = Math.max(0, (command.startAt || Date.now()) - Date.now());
+    /* the player who pressed starts instantly; everyone else syncs to startAt */
+    const isSource = command.sourceId === window.rollClientId;
+    const sharedDelay = isSource
+        ? 0
+        : Math.min(400, Math.max(0, (command.startAt || serverNow()) - serverNow()));
 
     const rollDurationMs = Math.max(
-    ...cardsToPlay.map(cardCfg => (cardCfg.delay || 0) + (cardCfg.duration || 0))
-);
+        ...cardsToPlay.map(cardCfg => (cardCfg.delay || 0) + (cardCfg.duration || 0))
+    );
 
-playDiceRollFx({
-    delayMs: sharedDelay,
-    durationMs: rollDurationMs,
-    flavor: 'play'
-});
+    /* run audio scheduling after the click has painted, not inside the click handler */
+    setTimeout(() => {
+        playDiceRollFx({
+            delayMs: sharedDelay,
+            durationMs: rollDurationMs,
+            flavor: 'play'
+        });
+    }, 0);
 
     return Promise.all(
-    cardsToPlay.map(cardCfg => {
-        setCardRollingState(cardCfg.key, true);
+        cardsToPlay.map(cardCfg => {
+            setCardRollingState(cardCfg.key, true);
 
-        const cardEl = document.getElementById('card-' + cardCfg.key);
-        if (cardEl) {
-            cardEl.classList.remove('selected');
-            cardEl.classList.remove('rolling');
-        }
-
-        return animateRollCard(
-            cardCfg.key,
-            cardCfg.listKey,
-            cardCfg.result,
-            cardCfg.duration,
-            sharedDelay + (cardCfg.delay || 0)
-        ).then(finalCard => {
-            setCardRollingState(cardCfg.key, false);
-
-            if (command.sourceId === window.rollClientId) {
-                const updates = {};
-                updates['dashboard/' + cardCfg.key] = finalCard.text || '-';
-
-                if (cardCfg.noteKey) {
-                    updates['dashboard/' + cardCfg.noteKey] = finalCard.note || '';
-                }
-
-                return db.ref().update(updates);
+            const cardEl = document.getElementById('card-' + cardCfg.key);
+            if (cardEl) {
+                cardEl.classList.remove('selected');
+                cardEl.classList.remove('rolling');
             }
-        }).catch(err => {
-            setCardRollingState(cardCfg.key, false);
-            throw err;
-        });
-    })
-);
+
+            return animateRollCard(
+                cardCfg.key,
+                cardCfg.listKey,
+                cardCfg.result,
+                cardCfg.duration,
+                sharedDelay + (cardCfg.delay || 0)
+            ).then(finalCard => {
+                setCardRollingState(cardCfg.key, false);
+
+                /* null = this roll was cancelled (CLEAR pressed), so write nothing */
+                if (!finalCard) return;
+
+                if (isSource) {
+                    const updates = {};
+                    updates['dashboard/' + cardCfg.key] = finalCard.text || '-';
+
+                    if (cardCfg.noteKey) {
+                        updates['dashboard/' + cardCfg.noteKey] = finalCard.note || '';
+                    }
+
+                    return db.ref().update(updates);
+                }
+            }).catch(err => {
+                setCardRollingState(cardCfg.key, false);
+                throw err;
+            });
+        })
+    );
 }
+
+/* --- CARD LOCKS (stored at dashboard/locks/<key>) --- */
+const LOCKABLE_CARDS = ['mode', 'side', 'points', 'sp'];
+
+function isCardLocked(key) {
+    return !!(window.dashState && window.dashState.locks && window.dashState.locks[key]);
+}
+
+const LOCK_SVG_ON  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const LOCK_SVG_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.6-1.6"/></svg>';
+
+function renderLockIcons() {
+    LOCKABLE_CARDS.forEach(key => {
+        const on = isCardLocked(key);
+        const btn = document.getElementById('lock-' + key);
+        const card = document.getElementById('card-' + key);
+        if (btn) {
+            btn.classList.toggle('locked', on);
+            btn.innerHTML = on ? LOCK_SVG_ON : LOCK_SVG_OFF;
+            btn.title = on ? 'Unlock' : 'Lock';
+        }
+        if (card) card.classList.toggle('is-locked', on);
+    });
+}
+
+window.toggleCardLock = function(key) {
+    const turningOn = !isCardLocked(key);
+
+    /* can't lock an empty card */
+    if (turningOn) {
+        const val = (window.dashState || {})[key];
+        if (!val || val === '-') return;
+    }
+
+    db.ref('dashboard/locks/' + key).set(turningOn ? true : null);
+};
 
 function requestRoll(defs) {
     if (!Array.isArray(defs) || !defs.length) return;
 
-    const availableDefs = defs.filter(def => !isCardRolling(def.key));
+    /* skip cards that are mid-roll OR locked (covers PLAY and single-card clicks) */
+    const availableDefs = defs.filter(def => !isCardRolling(def.key) && !isCardLocked(def.key));
     if (!availableDefs.length) return;
 
     const command = buildRollCommand(availableDefs);
@@ -2564,6 +2679,14 @@ window.rollAll = function() {
     window.clearBoard = function() {
     emitPlaySfx('clear');
 
+    /* cancel any in-flight rolls so they can't write results after CLEAR */
+    ['mode', 'side', 'points', 'sp'].forEach(k => {
+        window.rollTokens[k] = (window.rollTokens[k] || 0) + 1;
+        setCardRollingState(k, false);
+        const c = document.getElementById('card-' + k);
+        if (c) c.classList.remove('rolling', 'selected');
+    });
+
     document.body.classList.remove('winner-celebrating');
     const popup = document.getElementById('winner-popup');
     if (popup) popup.classList.remove('show');
@@ -2573,7 +2696,8 @@ window.rollAll = function() {
         'dashboard/side': "-", 'dashboard/sideNote': "",
         'dashboard/points': "-", 'dashboard/pointsNote': "",
         'dashboard/sp': "-", 'dashboard/spNote': "",
-        'dashboardRoll': null,
+                'dashboardRoll': null,
+        'dashboard/locks': null,
         'gen/a': "-", 'gen/b': "-", 'gen/t': "", 'gen/x2': false, 'gen/x3': false,
         'gen/titleA': null, 'gen/titleB': null,
         'record': null
@@ -2637,28 +2761,29 @@ window.toggleX3 = function() {
         return result.join(" / ");
     }
 
-    window.flipCoin = function() {
-    let count = window.isX3 ? 3 : (window.isX2 ? 2 : 1);
+        window.flipCoin = function() {
+    const multi = !!(window.isX2 || window.isX3);
+    const count = getQuickGenCount();
 
-    function rollSet(rollCount) {
-        let arr = [];
-        for (let i = 0; i < rollCount; i++) {
-            arr.push(Math.random() < 0.5 ? "Heads" : "Tails");
-        }
-        return arr.join(" / ");
+    function flip() {
+        return Math.random() < 0.5 ? 'Heads' : 'Tails';
+    }
+
+    function rollSet(n) {
+        const arr = [];
+        for (let i = 0; i < n; i++) arr.push(flip());
+        return arr.join(' / ');
     }
 
     let resultA, resultB;
 
-    // Normal mode: both sides must match
-    if (!window.isX2 && !window.isX3) {
-        const sharedResult = rollSet(1);
-        resultA = sharedResult;
-        resultB = sharedResult;
-    } else {
-        // x2 / x3 mode: each side rolls independently
+    if (multi) {
+        // x2 / x3: every single flip is independent, on both sides
         resultA = rollSet(count);
         resultB = rollSet(count);
+    } else {
+        // Normal: one random flip, shown identically on both sides
+        resultA = resultB = flip();
     }
 
     const now = Date.now();
@@ -2666,7 +2791,7 @@ window.toggleX3 = function() {
     db.ref('gen').update({
         a: resultA,
         b: resultB,
-        t: "Coin Flip",
+        t: 'Coin Flip',
         titleA: null,
         titleB: null,
         trigger: 'both',
@@ -2713,9 +2838,23 @@ window.toggleX3 = function() {
     window.rerollSide = function(side) {
     const type = window.lastQType;
     if (!type || type === "ShitWheel") return;
-    if (isQuickGenFixedLocked(type)) return;
+        if (isQuickGenFixedLocked(type)) return;
 
     let count = getQuickGenCount();
+
+    // Coin Flip, normal mode: both sides must always match
+    if (type === 'Coin Flip' && !window.isX2 && !window.isX3) {
+        const shared = Math.random() < 0.5 ? 'Heads' : 'Tails';
+        const now = Date.now();
+        db.ref('gen').update({
+            a: shared,
+            b: shared,
+            trigger: 'both',
+            stamp: now,
+            sfxCoinAt: now
+        });
+        return;
+    }
 
     if (type === 'Legendary Trio') {
         const trioList = getList('trios')
@@ -2808,7 +2947,19 @@ window.toggleX3 = function() {
     const currentStr = g[side] || "";
     const parts = currentStr.toString().split(' / ');
 
-    if (idx < 0 || idx >= parts.length) return;
+        // Coin Flip, normal mode: rerolling one result rerolls both so they still match
+    if (window.lastQType === 'Coin Flip' && !window.isX2 && !window.isX3) {
+        const shared = Math.random() < 0.5 ? 'Heads' : 'Tails';
+        const now = Date.now();
+        db.ref('gen').update({
+            a: shared,
+            b: shared,
+            trigger: 'both',
+            stamp: now,
+            sfxCoinAt: now
+        });
+        return;
+    }
 
     const otherSide = (side === 'a' ? 'b' : 'a');
     const otherStr = g[otherSide] || "";

@@ -593,12 +593,18 @@ function isSameTeam(a, b) {
           showFinal(team, true); 
       });
 
-      // 2. SYNC USED POKEMON
+            // 2. SYNC USED POKEMON
       db.ref('gen/used').on('value', snap => {
           if (LOCAL_MODE) return;
           var map = snap.val() || {};
           USED_IDS = Object.keys(map);
           updateUsedVisuals();
+      });
+
+      // 2b. SYNC SEEN SPECIES (prevents dupes across users/reloads)
+      db.ref('gen/seen').on('value', snap => {
+          if (LOCAL_MODE) return;
+          GLOBAL_SEEN = Object.keys(snap.val() || {});
       });
 
       // 3. SYNC FILTERS (NEW)
@@ -658,11 +664,11 @@ function isSameTeam(a, b) {
         var p = RAW_DB[key];
         if (key.includes('totem') || key.includes('eternamax') || key.includes('starter') || key.includes('gmax')) continue;
 
-        var root = p.baseSpecies || p.name;
+        var root = toId(p.baseSpecies || p.name);
 
         if (SETTINGS.dupes) {
             if (GLOBAL_SEEN.includes(root)) continue;
-            if (USED_IDS.includes(key)) continue;
+            if (USED_IDS.includes(key) || USED_IDS.includes(root)) continue;
         }
 
         var forme = (p.forme || "").toLowerCase();
@@ -731,7 +737,7 @@ function isSameTeam(a, b) {
 
         var r = Math.floor(Math.random() * pool.length);
         var candidate = pool[r];
-        var root = candidate.data.baseSpecies || candidate.data.name;
+                var root = toId(candidate.data.baseSpecies || candidate.data.name);
 
         if (SETTINGS.dupes) {
             if (batchSpecies.includes(root)) {
@@ -740,7 +746,8 @@ function isSameTeam(a, b) {
                 continue;
             }
             batchSpecies.push(root);
-            GLOBAL_SEEN.push(root);
+            if (!GLOBAL_SEEN.includes(root)) GLOBAL_SEEN.push(root);
+            if (!LOCAL_MODE) db.ref('gen/seen/' + root).set(true);
         }
 
         picked.push({
@@ -1098,8 +1105,9 @@ var shiny = !!item.shiny;
         USED_IDS = [];
         updateUsedVisuals();
       } else {
-        db.ref('gen/team').set(null); 
+                db.ref('gen/team').set(null); 
         db.ref('gen/used').set(null); 
+        db.ref('gen/seen').set(null); 
         // REMOVED: window.parent.postMessage({ type: 'requestClearCols' }, '*');
       }
   }
