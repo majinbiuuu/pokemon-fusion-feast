@@ -2266,7 +2266,7 @@
     status.style.display = 'block';
   }
 
-  function normalizePokemonQuery(value) {
+    function normalizePokemonQuery(value) {
     return String(value || '')
       .trim()
       .toLowerCase()
@@ -2274,6 +2274,10 @@
       .replace(/♂/g, '-m')
       .replace(/[’']/g, '')
       .replace(/[.:]/g, '')
+      .replace(/\b(alolan|alolean)\b/g, 'alola')
+      .replace(/\bgalarian\b/g, 'galar')
+      .replace(/\bhisuian\b/g, 'hisui')
+      .replace(/\bpaldean\b/g, 'paldea')
       .replace(/\s+/g, '-')
       .replace(/[^a-z0-9-]/g, '');
   }
@@ -2294,31 +2298,81 @@
     };
 
     const candidates = [primary];
+
+    // "alola-raichu" -> "raichu-alola", "mega-charizard" -> "charizard-mega"
+    const prefixForm = primary.match(/^(alola|galar|hisui|paldea|mega|primal)-(.+)$/);
+    if (prefixForm) candidates.push(`${prefixForm[2]}-${prefixForm[1]}`);
+
     if (specialMap[primary]) candidates.push(specialMap[primary]);
     if (specialMap[compact]) candidates.push(specialMap[compact]);
     if (compact && compact !== primary) candidates.push(compact);
     return Array.from(new Set(candidates.filter(Boolean)));
   }
 
+  async function fetchPokemonBundle(name) {
+    // 1) direct pokemon lookup
+    let res = await fetch(`https://pokeapi.co/api/v2/pokemon/${name}`);
+    if (res.ok) {
+      const pData = await res.json();
+      const sData = await (await fetch(pData.species.url)).json();
+      return { pData, sData };
+    }
+    // 2) species lookup -> default variety (base form)
+    res = await fetch(`https://pokeapi.co/api/v2/pokemon-species/${name}`);
+    if (res.ok) {
+      const sData = await res.json();
+      const def = sData.varieties.find(v => v.is_default) || sData.varieties[0];
+      const pData = await (await fetch(def.pokemon.url)).json();
+      return { pData, sData };
+    }
+    return null;
+  }
+
+  function getFuzzyPokemonMatch(query) {
+    const q = normalizePokemonQuery(query);
+    const loose = toId(query);
+    if (!q || !allPokemonNames.length) return null;
+    const starts = allPokemonNames.filter(n => n.startsWith(q) || toId(n).startsWith(loose));
+    const pool = starts.length
+      ? starts
+      : allPokemonNames.filter(n => n.includes(q) || toId(n).includes(loose));
+    return pool.sort((a, b) => a.length - b.length)[0] || null;
+  }
+
   async function addPokemonFromSource(rawValue) {
     const candidates = getPokemonQueryCandidates(rawValue);
-    let lastError = null;
+    const attempts = [];
 
-    for (const name of candidates) {
+    // 1) exact candidates
+    candidates.forEach(c => attempts.push(c));
+
+    // 2) strip trailing "-form" parts: foo-bar-baz -> foo-bar -> foo
+    candidates.forEach(c => {
+      const parts = c.split('-');
+      while (parts.length > 1) {
+        parts.pop();
+        attempts.push(parts.join('-'));
+      }
+    });
+
+    // 3) fuzzy match from the full name list
+    const fuzzy = getFuzzyPokemonMatch(rawValue);
+    if (fuzzy) attempts.push(fuzzy);
+
+    const tried = new Set();
+    for (const name of attempts) {
+      if (!name || tried.has(name)) continue;
+      tried.add(name);
       try {
-        const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${name}`);
-        if (!res.ok) throw new Error('Not Found');
-        const pData = await res.json();
-        const resSpec = await fetch(pData.species.url);
-        const sData = await resSpec.json();
-        renderCard(pData, sData);
-        return true;
+        const bundle = await fetchPokemonBundle(name);
+        if (bundle) {
+          renderCard(bundle.pData, bundle.sData);
+          return true;
+        }
       } catch (err) {
-        lastError = err;
+        console.error(err);
       }
     }
-
-    if (lastError) console.error(lastError);
     return false;
   }
 
@@ -2470,18 +2524,24 @@
     closeImportModal();
   }
 
-  function handleInput(val) {
+    function handleInput(val) {
     const list = document.getElementById('autocomplete-list');
     list.innerHTML = '';
     if (!val) { list.style.display = 'none'; return; }
-    const matches = allPokemonNames.filter(name => name.includes(val.toLowerCase())).slice(0, 10);
+
+    const q = normalizePokemonQuery(val);
+    const loose = toId(val);
+    const matches = allPokemonNames
+      .filter(name => name.includes(q) || toId(name).includes(loose))
+      .sort((a, b) => (b.startsWith(q) - a.startsWith(q)) || a.length - b.length)
+      .slice(0, 10);
     if (!matches.length) { list.style.display = 'none'; return; }
 
     matches.forEach(name => {
       const div = document.createElement('div');
       div.className = 'auto-item';
-      const regex = new RegExp(`(${val})`, 'gi');
-      div.innerHTML = name.replace(regex, '<span class="auto-match">$1</span>');
+      const safe = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      div.innerHTML = name.replace(new RegExp(`(${safe})`, 'gi'), '<span class="auto-match">$1</span>');
       div.onclick = () => {
         document.getElementById('poke-search').value = name;
         list.style.display = 'none';
