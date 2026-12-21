@@ -1033,60 +1033,12 @@ body::after {
   </div>
 
   <div class="glass-box">
-        <div class="card-grid">
-      <div class="p-card anim-hover anim-click" id="card-mode" onclick="safeCall('roll', 'mode', 'gameModes', 'modeNote')">
-        <button class="lock-btn" id="lock-mode" title="Lock Game Mode" onclick="event.stopPropagation(); safeCall('toggleCardLock', 'mode')">🔓</button>
-        <div class="c-lbl">Game Mode</div>
-        <div class="c-val" id="val-mode">-</div>
-        <div class="c-note" id="note-mode"></div>
-      </div>
-
-      <div class="p-card anim-hover anim-click" id="card-side" onclick="safeCall('roll', 'side', 'sides', 'sideNote')">
-        <button class="lock-btn" id="lock-side" title="Lock Side Quest" onclick="event.stopPropagation(); safeCall('toggleCardLock', 'side')">🔓</button>
-        <div class="c-lbl">Side Quest</div>
-        <div class="c-val" id="val-side">-</div>
-        <div class="c-note" id="note-side"></div>
-      </div>
-
-      <div class="p-card anim-hover anim-click" id="card-points" onclick="safeCall('roll', 'points', 'points', 'pointsNote')" style="min-height:80px">
-        <button class="lock-btn" id="lock-points" title="Lock Points" onclick="event.stopPropagation(); safeCall('toggleCardLock', 'points')">🔓</button>
-        <div class="c-lbl">Points</div>
-        <div class="c-val" id="val-points">-</div>
-        <div class="c-note" id="note-points"></div>
-      </div>
-
-      <div class="p-card anim-hover anim-click" id="card-sp" onclick="safeCall('roll', 'sp', 'sp', 'spNote')" style="min-height:80px">
-        <button class="lock-btn" id="lock-sp" title="Lock SP" onclick="event.stopPropagation(); safeCall('toggleCardLock', 'sp')">🔓</button>
-        <div class="c-lbl">SP</div>
-        <div class="c-val" id="val-sp">-</div>
-        <div class="c-note" id="note-sp"></div>
-      </div>
-    </div>
+    <div class="card-grid" id="play-card-grid"></div>
   </div>
 
   <div class="glass-box">
 
-    <div class="qg-controls">
-  <div class="qg-row">
-    <button class="qg-btn anim-click" id="btn-qg-type" onclick="safeCall('runQGen', 'Type')">Type</button>
-    <button class="qg-btn anim-click" id="btn-qg-leg" onclick="safeCall('rollLegendaryTrio')">Legend Trio</button>
-    <button class="qg-btn anim-click" id="btn-qg-col" onclick="safeCall('runQGen', 'Colour')">Colour</button>
-    <button class="qg-btn anim-click" id="btn-qg-rng" onclick="safeCall('runQGen', 'RNG (1-9)')">RNG (1-9)</button>
-    <button class="qg-btn btn-shit anim-click" id="btn-qg-shit" onclick="safeCall('runShitWheel')">💩 WHEEL</button>
-  </div>
-
-  <div class="x3-switch-container anim-click" id="btn-qg-coin" onclick="safeCall('flipCoin')">
-    <span class="x3-lbl">🪙</span>
-</div>
-
-  <div class="x3-switch-container anim-click" id="btn-qg-x2" onclick="safeCall('toggleX2')">
-    <span class="x3-lbl">x2</span>
-  </div>
-
-  <div class="x3-switch-container anim-click" id="btn-qg-x3" onclick="safeCall('toggleX3')">
-    <span class="x3-lbl">x3</span>
-  </div>
-</div>
+    <div class="qg-controls" id="qg-controls"></div>
 
     <div class="qg-unified-bar">
         <div class="qg-name-label left-side" style="color:var(--p1-color);" id="lbl-qg-a" onclick="safeCall('rerollSide', 'a')" title="Click to Reroll P1">P1</div>
@@ -1656,6 +1608,214 @@ function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}
         window.appData = snap.val() || {};
         populateDropdowns();
     });
+
+    // =====================================================================
+    // PLAY ROLLS + QUICK GEN CONFIG
+    // Edited in Library -> Play Rolls / Quick Gen. Stored at /playConfig.
+    // Built-ins keep their old dashboard keys (mode, side, points, sp) so
+    // History, Gen, mobile and the record section keep working.
+    // =====================================================================
+    const DEFAULT_PLAY_ROLLS = [
+        { id: 'mode',   key: 'mode',   label: 'Game Mode',  source: 'library/gameModes', builtin: true },
+        { id: 'side',   key: 'side',   label: 'Side Quest', source: 'library/sides',     builtin: true },
+        { id: 'points', key: 'points', label: 'Points',     source: 'library/points',    builtin: true },
+        { id: 'sp',     key: 'sp',     label: 'SP',         source: 'library/sp',        builtin: true }
+    ];
+
+    const DEFAULT_QUICK_GEN = [
+        { id: 'type',   kind: 'type',   label: 'Type',        builtin: true },
+        { id: 'legend', kind: 'legend', label: 'Legend Trio', builtin: true },
+        { id: 'colour', kind: 'colour', label: 'Colour',      builtin: true },
+        { id: 'rng',    kind: 'rng',    label: 'RNG (1-9)',   builtin: true },
+        { id: 'shit',   kind: 'shit',   label: '💩 WHEEL',    builtin: true },
+        { id: 'coin',   kind: 'coin',   label: '🪙',          builtin: true },
+        { id: 'x2',     kind: 'x2',     label: 'x2',          builtin: true },
+        { id: 'x3',     kind: 'x3',     label: 'x3',          builtin: true }
+    ];
+
+    const QG_SWITCH_KINDS = ['coin', 'x2', 'x3'];
+
+    // Old element ids kept so peer highlighting and the coin spin still find them
+    const QG_LEGACY_IDS = {
+        type: 'btn-qg-type', legend: 'btn-qg-leg', colour: 'btn-qg-col', rng: 'btn-qg-rng',
+        shit: 'btn-qg-shit', coin: 'btn-qg-coin', x2: 'btn-qg-x2', x3: 'btn-qg-x3'
+    };
+
+    function escPlay(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // Saved list + any built-in that's missing (built-ins can be hidden, never lost)
+    function normalizeConfigList(raw, defaults) {
+        const saved = (Array.isArray(raw) ? raw : Object.values(raw || {}))
+            .filter(item => item && item.id);
+
+        const out = saved.map(item => {
+            const def = defaults.find(d => d.id === item.id);
+            return Object.assign({}, def || {}, item, { hidden: !!item.hidden });
+        });
+
+        defaults.forEach(def => {
+            if (!out.some(item => item.id === def.id)) out.push(Object.assign({ hidden: false }, def));
+        });
+
+        return out;
+    }
+
+    window.playRolls = normalizeConfigList(null, DEFAULT_PLAY_ROLLS);
+    window.quickGenButtons = normalizeConfigList(null, DEFAULT_QUICK_GEN);
+    window.customLib = window.customLib || {};
+
+    db.ref('playConfig').on('value', snap => {
+        const cfg = snap.val() || {};
+        window.playRolls = normalizeConfigList(cfg.rolls, DEFAULT_PLAY_ROLLS)
+            .map(r => Object.assign(r, { key: r.key || r.id }));
+        window.quickGenButtons = normalizeConfigList(cfg.quickGen, DEFAULT_QUICK_GEN);
+        renderPlayCards();
+        renderQuickGenButtons();
+    });
+
+    db.ref('libraryCustom').on('value', snap => {
+        window.customLib = snap.val() || {};
+    });
+
+    // Reads any Library folder by its path (library/... or libraryCustom/...)
+    function getListByPath(path) {
+        const p = String(path || '');
+        if (p.startsWith('library/')) return getList(p.slice(8));
+        if (p.startsWith('libraryCustom/')) {
+            const raw = (window.customLib || {})[p.slice(14)];
+            if (!raw) return [];
+            return (Array.isArray(raw) ? raw : Object.values(raw)).filter(v => v !== null && v !== undefined);
+        }
+        return [];
+    }
+
+    function isWheelType(t) { return t === 'ShitWheel' || String(t || '').startsWith('wheel:'); }
+    function isListType(t) { return String(t || '').startsWith('list:'); }
+    function getListTypeTexts(t) {
+        return getListByPath(String(t).slice(5))
+            .map(normalizeEntry)
+            .map(e => String(e.text || ''))
+            .filter(Boolean);
+    }
+
+    // ---------- PLAY CARDS ----------
+    function getVisibleRolls() { return (window.playRolls || []).filter(r => !r.hidden); }
+    function getAllRollKeys() { return (window.playRolls || []).map(r => r.key); }
+
+    function renderPlayCards() {
+        const grid = document.getElementById('play-card-grid');
+        if (!grid) return;
+
+        const rolls = getVisibleRolls();
+        if (!rolls.length) {
+            grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; color:var(--text-dim); padding:20px;">All rolls are hidden. Show them in Library → Play Rolls.</div>';
+            return;
+        }
+
+        grid.innerHTML = rolls.map(r => `
+            <div class="p-card anim-hover anim-click" id="card-${r.key}" onclick="safeCall('rollCard', '${r.id}')">
+                <button class="lock-btn" id="lock-${r.key}" title="Lock ${escPlay(r.label)}" onclick="event.stopPropagation(); safeCall('toggleCardLock', '${r.key}')"></button>
+                <div class="c-lbl">${escPlay(r.label)}</div>
+                <div class="c-val" id="val-${r.key}">-</div>
+                <div class="c-note" id="note-${r.key}"></div>
+            </div>
+        `).join('');
+
+        applyDashboardToCards();
+        if (typeof renderLockIcons === 'function') renderLockIcons();
+    }
+
+    function applyDashboardToCards() {
+        const s = window.dashState || {};
+        (window.playRolls || []).forEach(r => {
+            if (window.activeRollingCards && window.activeRollingCards.has(r.key)) return;
+            const valEl = document.getElementById('val-' + r.key);
+            const noteEl = document.getElementById('note-' + r.key);
+            if (valEl) valEl.innerText = s[r.key] || '-';
+            if (noteEl) noteEl.innerText = s[r.key + 'Note'] || '';
+        });
+    }
+
+    window.rollCard = function(id) {
+        const r = (window.playRolls || []).find(x => x.id === id);
+        if (!r) return;
+        window.roll(r.key, r.source, r.key + 'Note');
+    };
+
+    // ---------- QUICK GEN BUTTONS ----------
+    function qgDomId(b) {
+        return (b.builtin && QG_LEGACY_IDS[b.id]) || ('btn-qg-' + b.id);
+    }
+
+    function renderQuickGenButtons() {
+        const wrap = document.getElementById('qg-controls');
+        if (!wrap) return;
+
+        const visible = (window.quickGenButtons || []).filter(b => !b.hidden);
+
+        const buttons = visible
+            .filter(b => !QG_SWITCH_KINDS.includes(b.kind))
+            .map(b => `<button class="qg-btn anim-click${b.kind === 'shit' ? ' btn-shit' : ''}" id="${qgDomId(b)}" onclick="safeCall('runQuickGenButton', '${b.id}')">${escPlay(b.label)}</button>`)
+            .join('');
+
+        const switches = visible
+            .filter(b => QG_SWITCH_KINDS.includes(b.kind))
+            .map(b => `<div class="x3-switch-container anim-click" id="${qgDomId(b)}" onclick="safeCall('runQuickGenButton', '${b.id}')"><span class="x3-lbl">${escPlay(b.label)}</span></div>`)
+            .join('');
+
+        wrap.innerHTML = `<div class="qg-row">${buttons}</div>${switches}`;
+
+        const x2Btn = document.getElementById('btn-qg-x2');
+        const x3Btn = document.getElementById('btn-qg-x3');
+        if (x2Btn) x2Btn.classList.toggle('active', !!window.isX2);
+        if (x3Btn) x3Btn.classList.toggle('active', !!window.isX3);
+    }
+
+    window.runQuickGenButton = function(id) {
+        const b = (window.quickGenButtons || []).find(x => x.id === id);
+        if (!b) return;
+
+        switch (b.kind) {
+            case 'type':   return window.runQGen('Type');
+            case 'colour': return window.runQGen('Colour');
+            case 'rng':    return window.runQGen('RNG (1-9)');
+            case 'legend': return window.rollLegendaryTrio();
+            case 'shit':   return window.runShitWheel();
+            case 'coin':   return window.flipCoin();
+            case 'x2':     return window.toggleX2();
+            case 'x3':     return window.toggleX3();
+            case 'pick':
+                if (!getListTypeTexts('list:' + b.source).length) return alert(`"${b.label}" has no items. Add some in the Library.`);
+                return window.runQGen('list:' + b.source);
+            case 'wheel':
+                return window.runWheel(b.source, b.label);
+        }
+    };
+
+    // Custom wheel: one pick, name on the left and note on the right (like the Shit Wheel)
+    window.runWheel = function(path, label) {
+        const list = getListByPath(path).map(normalizeEntry).filter(item => item.text);
+        if (!list.length) return alert(`"${label || 'Wheel'}" has no items. Add some in the Library.`);
+
+        const pick = list[Math.floor(Math.random() * list.length)];
+        db.ref('gen').update({
+            a: pick.text,
+            b: pick.note || '-',
+            t: 'wheel:' + path,
+            titleA: null,
+            titleB: null,
+            trigger: 'both',
+            stamp: Date.now()
+        });
+    };
+
+    // First paint with defaults (runs after the rest of this script has loaded)
+    setTimeout(() => { renderPlayCards(); renderQuickGenButtons(); }, 0);
+
     
     db.ref('config').on('value', snap => {
         const c = snap.val() || {};
@@ -1668,7 +1828,7 @@ function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}
 
     function updateDynamicLabels() {
         // Only update these if we are NOT in Legend Mode (handled by Gen listener)
-        if(window.lastQType !== 'Legendary Trio' && window.lastQType !== 'ShitWheel') {
+        if(window.lastQType !== 'Legendary Trio' && !isWheelType(window.lastQType)) {
             const lblA = document.getElementById('lbl-qg-a');
             const lblB = document.getElementById('lbl-qg-b');
             if(lblA) lblA.innerText = window.p1Name;
@@ -1687,16 +1847,7 @@ function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}
         window.dashState = snap.val() || {}; 
         const s = window.dashState;
         if (typeof renderLockIcons === 'function') renderLockIcons();
-        ['mode','side','points','sp'].forEach(k => {
-            const isRolling = window.activeRollingCards && window.activeRollingCards.has(k);
-
-            if (!isRolling && document.getElementById('val-'+k)) {
-                document.getElementById('val-'+k).innerText = s[k] || '-';
-            }
-            if (!isRolling && document.getElementById('note-'+k)) {
-                document.getElementById('note-'+k).innerText = s[k+'Note'] || '';
-            }
-        });
+        applyDashboardToCards();
         if(s.points) {
             let ptsInput = document.getElementById('chal-points-input');
             if(ptsInput && document.activeElement !== ptsInput) ptsInput.value = s.points;
@@ -1724,8 +1875,12 @@ function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}
                 .filter(Boolean);
         }
 
-        if (type === 'ShitWheel') {
-            const raw = (window.appData && (window.appData.ShitWheelList || window.appData.shitWheelList || window.appData.shitWheel)) || {};
+        if (isListType(type)) return getListTypeTexts(type);
+
+        if (isWheelType(type)) {
+            const raw = type === 'ShitWheel'
+                ? ((window.appData && (window.appData.ShitWheelList || window.appData.shitWheelList || window.appData.shitWheel)) || {})
+                : getListByPath(type.slice(6));
             return Object.values(raw)
                 .map(item => {
                     if (typeof item === 'object' && item) {
@@ -1745,7 +1900,7 @@ function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}
 
     const safeText = (text === undefined || text === null || text === '') ? '-' : String(text);
 
-    if (type === 'ShitWheel' || safeText === '-') {
+    if (isWheelType(type) || safeText === '-') {
         container.innerHTML = `<span class="qg-plain">${safeText}</span>`;
         return;
     }
@@ -1917,7 +2072,7 @@ if (!genSfxReady) {
         let lblA = document.getElementById('lbl-qg-a');
         let lblB = document.getElementById('lbl-qg-b');
 
-        if (g.t === 'ShitWheel') {
+        if (isWheelType(g.t)) {
             lblA.innerText = "NAME";
             lblB.innerText = "NOTE";
         } else if (g.t === 'Legendary Trio') {
@@ -2074,6 +2229,7 @@ if (!genSfxReady) {
 
     // --- HELPER: NORMALIZE DATA TO ARRAY ---
     function getList(key) {
+    if (typeof key === 'string' && key.includes('/')) return getListByPath(key);
     const lib = window.appData || {};
 
     const aliases = {
@@ -2593,7 +2749,6 @@ function playRollCommand(command) {
 }
 
 /* --- CARD LOCKS (stored at dashboard/locks/<key>) --- */
-const LOCKABLE_CARDS = ['mode', 'side', 'points', 'sp'];
 
 function isCardLocked(key) {
     return !!(window.dashState && window.dashState.locks && window.dashState.locks[key]);
@@ -2603,7 +2758,7 @@ const LOCK_SVG_ON  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const LOCK_SVG_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.6-1.6"/></svg>';
 
 function renderLockIcons() {
-    LOCKABLE_CARDS.forEach(key => {
+    getAllRollKeys().forEach(key => {
         const on = isCardLocked(key);
         const btn = document.getElementById('lock-' + key);
         const card = document.getElementById('card-' + key);
@@ -2668,19 +2823,21 @@ db.ref('dashboardRoll').on('value', snap => {
 };
 
 window.rollAll = function() {
-    requestRoll([
-        { key: 'mode',   listKey: 'gameModes', noteKey: 'modeNote',   duration: 1700, delay: 0 },
-        { key: 'side',   listKey: 'sides',     noteKey: 'sideNote',   duration: 1700, delay: 0 },
-        { key: 'points', listKey: 'points',    noteKey: 'pointsNote', duration: 1700, delay: 0 },
-        { key: 'sp',     listKey: 'sp',        noteKey: 'spNote',     duration: 1700, delay: 0 }
-    ]);
+    requestRoll(getVisibleRolls().map(r => ({
+        key: r.key,
+        listKey: r.source,
+        noteKey: r.key + 'Note',
+        duration: 1700,
+        delay: 0
+    })));
 };
 
     window.clearBoard = function() {
     emitPlaySfx('clear');
 
     /* cancel any in-flight rolls so they can't write results after CLEAR */
-    ['mode', 'side', 'points', 'sp'].forEach(k => {
+    const rollKeys = getAllRollKeys();
+    rollKeys.forEach(k => {
         window.rollTokens[k] = (window.rollTokens[k] || 0) + 1;
         setCardRollingState(k, false);
         const c = document.getElementById('card-' + k);
@@ -2691,17 +2848,18 @@ window.rollAll = function() {
     const popup = document.getElementById('winner-popup');
     if (popup) popup.classList.remove('show');
 
-    db.ref().update({
-        'dashboard/mode': "-", 'dashboard/modeNote': "",
-        'dashboard/side': "-", 'dashboard/sideNote': "",
-        'dashboard/points': "-", 'dashboard/pointsNote': "",
-        'dashboard/sp': "-", 'dashboard/spNote': "",
-                'dashboardRoll': null,
+    const clearUpdates = {
+        'dashboardRoll': null,
         'dashboard/locks': null,
         'gen/a': "-", 'gen/b': "-", 'gen/t': "", 'gen/x2': false, 'gen/x3': false,
         'gen/titleA': null, 'gen/titleB': null,
         'record': null
+    };
+    rollKeys.forEach(k => {
+        clearUpdates['dashboard/' + k] = "-";
+        clearUpdates['dashboard/' + k + 'Note'] = "";
     });
+    db.ref().update(clearUpdates);
 };
 
     
@@ -2748,9 +2906,11 @@ window.toggleX3 = function() {
             const trios = getList('trios');
             pool = trios.map(t => t.text);
         }
+        else if(isListType(type)) pool = getListTypeTexts(type);
         else return ["-"];
 
-        pool = pool.filter(item => !excludeItems.includes(item));
+        const excludeText = excludeItems.map(String);
+        pool = pool.filter(item => !excludeText.includes(String(item)));
         let result = [];
         for(let i=0; i<count; i++) {
             if(pool.length === 0) break;
@@ -2837,7 +2997,7 @@ window.toggleX3 = function() {
 
     window.rerollSide = function(side) {
     const type = window.lastQType;
-    if (!type || type === "ShitWheel") return;
+    if (!type || isWheelType(type)) return;
         if (isQuickGenFixedLocked(type)) return;
 
     let count = getQuickGenCount();
@@ -2940,7 +3100,7 @@ window.toggleX3 = function() {
     };
 
     window.rerollOne = function(side, idx) {
-    if (!window.lastQType || window.lastQType === "ShitWheel" || window.lastQType === "Legendary Trio") return;
+    if (!window.lastQType || isWheelType(window.lastQType) || window.lastQType === "Legendary Trio") return;
     if (isQuickGenFixedLocked(window.lastQType)) return;
 
     const g = window.lastGenState || {};

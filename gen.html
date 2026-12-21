@@ -64,7 +64,11 @@
   .toggle-btn { background: #050505; border: 1px solid var(--theme-green); color: var(--theme-green); padding: 5px 12px; border-radius: 6px; font-weight: 700; cursor: pointer; text-transform: uppercase; font-size: 12px; transition: 0.2s; display: flex; align-items: center; gap: 6px; height: 30px; }
   .toggle-btn:hover { background: rgba(255, 255, 255, 0.1); }
   .toggle-btn.active { background: var(--theme-green); color: #000; box-shadow: 0 0 10px var(--theme-green); }
-  
+    
+  /* MEGAMIND SUB-FILTER (only visible when Megamind is on) */
+  .sub-toggle { height: 22px; padding: 2px 8px; font-size: 10px; border-radius: 5px; margin-left: -4px; opacity: 0.9; }
+  .sub-toggle.hidden { display: none; }
+
   /* CENTER NAV */
   .gen-wrapper-center { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; }
   .nav-arrow { background: #111; border: 1px solid #444; color: #888; width: 36px; height: 36px; border-radius: 6px; cursor: pointer; font-weight: 900; font-size: 16px; transition: 0.2s; display:flex; align-items:center; justify-content:center; }
@@ -204,7 +208,8 @@
     </div>
 
     <div class="cp-row">
-      <button class="toggle-btn" id="btn-mega" onclick="toggleSetting('mega')"><span>&#9673;</span> MEGAMIND</button>
+        <button class="toggle-btn" id="btn-mega" onclick="toggleSetting('mega')"><span>&#9673;</span> MEGAMIND</button>
+      <button class="toggle-btn sub-toggle active hidden" id="btn-noZA" onclick="toggleSetting('noZA')" title="When on, Megas introduced in Legends: Z-A are excluded">&#10006; Z-A MEGAS</button>
       <button class="toggle-btn active" id="btn-dupes" onclick="toggleSetting('dupes')"><span>&ne;</span> NO DUPES</button>
       <button class="toggle-btn active" id="btn-evolved" onclick="toggleSetting('evolved')"><span>&#11014;</span> EVOLVED</button>
       
@@ -254,7 +259,29 @@ var ALL_KEYS = [];
 var GLOBAL_SEEN = [];
 var USED_IDS = [];
 var FILTERS = { gen:[], type:[], color:[] };
-var SETTINGS = { mega:false, evolved:true, dupes:true };
+var SETTINGS = { mega:false, evolved:true, dupes:true, noZA:true };
+
+// Original megas (X/Y + ORAS). Any mega NOT in this list is treated as a Legends Z-A mega.
+var CLASSIC_MEGAS = [
+  'venusaurmega','charizardmegax','charizardmegay','blastoisemega','beedrillmega','pidgeotmega',
+  'alakazammega','slowbromega','gengarmega','kangaskhanmega','pinsirmega','gyaradosmega',
+  'aerodactylmega','mewtwomegax','mewtwomegay','ampharosmega','steelixmega','scizormega',
+  'heracrossmega','houndoommega','tyranitarmega','sceptilemega','blazikenmega','swampertmega',
+  'gardevoirmega','sableyemega','mawilemega','aggronmega','medichammega','manectricmega',
+  'sharpedomega','cameruptmega','altariamega','banettemega','absolmega','glaliemega',
+  'salamencemega','metagrossmega','latiasmega','latiosmega','rayquazamega','lopunnymega',
+  'garchompmega','lucariomega','abomasnowmega','gallademega','audinomega','dianciemega'
+];
+
+// Fills in any setting missing from older saved data (so noZA defaults to ON)
+function normalizeSettings(s) {
+  s = s || {};
+  if (s.mega === undefined) s.mega = false;
+  if (s.evolved === undefined) s.evolved = true;
+  if (s.dupes === undefined) s.dupes = true;
+  if (s.noZA === undefined) s.noZA = true;
+  return s;
+}
 var HISTORY = []; var HIST_PTR = -1;
 var AMT_OPTS = [1,2,3,6,10,25,50]; var AMT_IDX = 3;
 
@@ -329,10 +356,10 @@ var SEARCH_REQUEST_ID = 0;
       updateDropdownVisuals();
     });
 
-    db.ref('gen/settings').once('value', snap => {
+        db.ref('gen/settings').once('value', snap => {
       var val = snap.val();
       if(val) {
-        SETTINGS = val;
+        SETTINGS = normalizeSettings(val);
         updateSettingVisuals();
       }
     });
@@ -623,11 +650,11 @@ function isSameTeam(a, b) {
       });
 
       // 4. SYNC SETTINGS (NEW)
-      db.ref('gen/settings').on('value', snap => {
+            db.ref('gen/settings').on('value', snap => {
           if (LOCAL_MODE) return;
           var val = snap.val();
           if(val) {
-              SETTINGS = val;
+              SETTINGS = normalizeSettings(val);
               updateSettingVisuals();
           }
       });
@@ -671,11 +698,14 @@ function isSameTeam(a, b) {
             if (USED_IDS.includes(key) || USED_IDS.includes(root)) continue;
         }
 
-        var forme = (p.forme || "").toLowerCase();
+                var forme = (p.forme || "").toLowerCase();
         var isMega = forme.includes("mega");
 
         if (SETTINGS.mega && !isMega) continue;
         if (!SETTINGS.mega && isMega) continue;
+
+        // Z-A filter: skip any mega that isn't an original X/Y/ORAS mega
+        if (SETTINGS.mega && SETTINGS.noZA && CLASSIC_MEGAS.indexOf(key) === -1) continue;
 
         if (FILTERS.gen.length > 0) {
             var effectiveGen = getEffectiveGen(p);
@@ -1053,7 +1083,7 @@ var shiny = !!item.shiny;
       }
   }
 
-  function updateSettingVisuals() {
+    function updateSettingVisuals() {
       for (var k in SETTINGS) {
           var b = document.getElementById('btn-' + k);
           if (b) {
@@ -1061,6 +1091,10 @@ var shiny = !!item.shiny;
               else b.classList.remove('active');
           }
       }
+
+      // Z-A sub-filter only appears while Megamind is on
+      var za = document.getElementById('btn-noZA');
+      if (za) za.classList.toggle('hidden', !SETTINGS.mega);
   }
   
   // HISTORY NAV (UPDATED: SYNCS VIEW FOR EVERYONE)

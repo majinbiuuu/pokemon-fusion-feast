@@ -154,12 +154,15 @@
     box-shadow: 0 0 14px rgba(255,255,255,0.05), 0 0 14px var(--accent);
   }
 
-  #battle-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(560px, 1fr));
-  gap: 18px;
-  align-items: start;
-}
+    #battle-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr); /* always 1 column, stacked vertically */
+    gap: 18px;
+    align-items: start;
+    width: 100%;
+    max-width: 1100px;  /* stops cards stretching too wide when zoomed far out */
+    margin: 0 auto;     /* keeps the stack centered */
+  }
 
   .b-card {
   position: relative;
@@ -398,6 +401,58 @@
     font-size: 14px;
   }
 
+    /* ===== Builds toggle button (larger + active state) ===== */
+  .builds-toggle-btn {
+    height: 38px;
+    padding: 0 16px;
+    font-size: 0.8rem;
+    gap: 7px;
+  }
+
+  .builds-toggle-btn .material-icons {
+    font-size: 18px;
+  }
+
+  .builds-toggle-btn.active {
+    color: #000;
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 14px rgba(255,255,255,0.05), 0 0 14px var(--accent);
+  }
+
+  /* ===== Inline builds panel (right column) ===== */
+  .builds-gen-card {
+    width: 100%;
+    flex: 0 0 auto;
+  }
+
+  .builds-gen-card .build-gen-tabs {
+    margin-bottom: 0;
+  }
+
+  .builds-section-card {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .builds-section-card .section-title,
+  .builds-gen-card .section-title {
+    padding-left: 2px;
+    margin-bottom: 8px;
+  }
+
+  .builds-scroll {
+    max-height: 440px;
+    overflow-y: auto;
+    padding-right: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
   .type-badge,
   .move-pill {
     border: none;
@@ -480,6 +535,25 @@
   flex-direction: column;
   padding-top: 10px;
   margin-top: auto;
+
+    .forms-section-card {
+    width: 100%;
+    flex: 0 0 auto;
+    margin-top: auto; /* sits directly above Base Stats */
+  }
+
+  .forms-section-card + .stats-section-card {
+    margin-top: 0;
+  }
+
+  .forms-section-card .section-title {
+    padding-left: 2px;
+    margin-bottom: 8px;
+  }
+
+  .forms-section-card .form-scroll {
+    max-height: 64px; /* about 2 rows of chips, then it scrolls */
+  }
 }
 
   .stats-section-card .section-title {
@@ -1287,9 +1361,6 @@
     to { opacity: 1; transform: translateY(0); }
   }
 
-  @media (max-width: 1180px) {
-    #battle-grid { grid-template-columns: 1fr; }
-  }
 
   @media (max-width: 980px) {
   .b-card-layout {
@@ -2090,7 +2161,7 @@
       </div>`;
   }
 
-  function renderBuildCard(build, index) {
+  function renderBuildCard(build, index, cardId = null) {
     const evText = formatStatSpread(build.evs) || 'Standard spread';
     const ivText = formatStatSpread(build.ivs);
 
@@ -2117,7 +2188,7 @@
             </div>
           </div>
 
-          <button class="build-copy-btn" onclick="copyBuildSet(${index}, this)">
+                   <button class="build-copy-btn" onclick="${cardId ? `copyCardBuild('${cardId}', ${index}, this)` : `copyBuildSet(${index}, this)`}">
             <span class="material-icons">content_copy</span>
             Copy
           </button>
@@ -2258,6 +2329,117 @@
       document.getElementById('build-modal').style.display = 'none';
     }
   }
+
+    // ===== Inline builds panel (replaces the builds popup) =====
+  function renderCardBuildTabs(cardEl) {
+    const builds = cardEl._builds || [];
+    const available = new Set(builds.map(build => build.genNum).filter(Boolean));
+
+    return `
+      <div class="build-gen-tabs">
+        ${BUILD_GEN_ORDER.map(gen => `
+          <button
+            class="build-gen-tab${cardEl._buildGen === gen ? ' active' : ''}"
+            ${available.has(gen) ? `onclick="setCardBuildGen('${cardEl.id}', ${gen})"` : 'disabled'}
+          >
+            ${BUILD_GEN_LABELS[gen]}
+          </button>
+        `).join('')}
+      </div>`;
+  }
+
+  function renderCardBuildsPanel(cardEl) {
+    const status = cardEl._buildsStatus;
+    const builds = cardEl._builds || [];
+    let tabsHtml = '';
+    let bodyHtml = '';
+
+    if (status === 'loading') {
+      tabsHtml = '<div class="neutral-note">Loading...</div>';
+      bodyHtml = '<div class="build-loading">Loading builds...</div>';
+    } else if (status === 'error') {
+      tabsHtml = '<div class="neutral-note">Unavailable</div>';
+      bodyHtml = '<div class="build-empty">Build data could not be loaded right now.</div>';
+    } else if (!builds.length) {
+      tabsHtml = '<div class="neutral-note">No games available</div>';
+      bodyHtml = '<div class="build-empty">No common builds were found for this Pokemon.</div>';
+    } else {
+      tabsHtml = renderCardBuildTabs(cardEl);
+      const filtered = builds
+        .map((build, globalIndex) => ({ build, globalIndex }))
+        .filter(entry => entry.build.genNum === cardEl._buildGen);
+
+      bodyHtml = filtered.length
+        ? filtered.map(entry => renderBuildCard(entry.build, entry.globalIndex, cardEl.id)).join('')
+        : '<div class="build-empty">No builds found for this generation.</div>';
+    }
+
+    return `
+      <div class="section-card builds-gen-card">
+        <div class="section-title">
+          <span>Game</span>
+          <span class="section-note">Pick a generation</span>
+        </div>
+        ${tabsHtml}
+      </div>
+
+      <div class="section-card builds-section-card">
+        <div class="section-title">
+          <span>Builds</span>
+          <span class="section-note">Copy exports to Showdown</span>
+        </div>
+        <div class="builds-scroll">${bodyHtml}</div>
+      </div>`;
+  }
+
+  async function loadCardBuilds(cardEl) {
+    const forName = cardEl._pData.name;
+    cardEl._buildsStatus = 'loading';
+    cardEl._builds = null;
+    updateCardContent(cardEl);
+
+    try {
+      await Promise.all([ensureBuildData(), ensureMoveTypes()]);
+      if (cardEl._pData.name !== forName) return; // form changed while loading
+      cardEl._builds = extractBuildsForPokemon(cardEl._pData, cardEl._sData);
+      cardEl._buildsFor = forName;
+      cardEl._buildGen = getDefaultBuildGen(cardEl._builds);
+      cardEl._buildsStatus = 'ready';
+    } catch (err) {
+      cardEl._buildsStatus = 'error';
+    }
+
+    if (cardEl._buildsOpen) updateCardContent(cardEl);
+  }
+
+  window.toggleBuilds = function(cardId) {
+    const cardEl = document.getElementById(cardId);
+    if (!cardEl) return;
+
+    cardEl._buildsOpen = !cardEl._buildsOpen;
+
+    // Reuse already-loaded builds if this is still the same Pokemon/form
+    if (!cardEl._buildsOpen || (cardEl._builds && cardEl._buildsFor === cardEl._pData.name)) {
+      updateCardContent(cardEl);
+      return;
+    }
+
+    loadCardBuilds(cardEl);
+  };
+
+  window.setCardBuildGen = function(cardId, genNum) {
+    const cardEl = document.getElementById(cardId);
+    if (!cardEl) return;
+    cardEl._buildGen = Number(genNum);
+    updateCardContent(cardEl);
+  };
+
+  window.copyCardBuild = function(cardId, index, button) {
+    const cardEl = document.getElementById(cardId);
+    if (!cardEl || !cardEl._builds) return;
+    BUILD_MODAL_STATE.builds = cardEl._builds; // reuse the existing copy logic
+    copyBuildSet(index, button);
+  };
 
   function showImportStatus(text, isEmpty) {
     const status = document.getElementById('import-modal-status');
@@ -2630,19 +2812,22 @@
     </div>`;
 }).join('');
 
-    let formsHtml = '<div class="form-shell"><div class="micro-label">Single Form</div><div class="neutral-note">No alternate forms available.</div></div>';
+         let formsHtml = '';
     if (s && Array.isArray(s.varieties) && s.varieties.length > 1) {
       const chips = s.varieties.map(variety => {
         const label = (
-  variety.pokemon.name.replace(s.name, '').replace(/-/g, ' ').trim() || 'Base'
-).replace(/\b\w/g, char => char.toUpperCase());
+          variety.pokemon.name.replace(s.name, '').replace(/-/g, ' ').trim() || 'Base'
+        ).replace(/\b\w/g, char => char.toUpperCase());
         const isActive = variety.pokemon.name === p.name ? 'active' : '';
         return `<div class="form-chip ${isActive}" onclick="switchForm('${cardEl.id}', '${variety.pokemon.url}')">${escapeHtml(label)}</div>`;
       }).join('');
 
       formsHtml = `
-        <div class="form-shell">
-          <div class="micro-label">Forms</div>
+        <div class="section-card forms-section-card">
+          <div class="section-title">
+            <span>Forms</span>
+            <span class="section-note">Tap to switch form</span>
+          </div>
           <div class="form-scroll"><div class="form-row">${chips}</div></div>
         </div>`;
     }
@@ -2667,10 +2852,9 @@
             <div class="b-types">${typeHtml}</div>
           </div>
 
-          ${formsHtml}
 
           <div class="profile-build-row">
-            <button class="mini-action-btn" onclick="openBuildModal('${cardEl.id}')" title="Show common builds">
+                        <button class="mini-action-btn builds-toggle-btn${cardEl._buildsOpen ? ' active' : ''}" onclick="toggleBuilds('${cardEl.id}')" title="Show common builds">
               <span class="material-icons">article</span>
               Builds
             </button>
@@ -2698,25 +2882,28 @@
 </div>
   </div>
 
-  <div class="b-right-column">
+      <div class="b-right-column">
+    ${cardEl._buildsOpen ? renderCardBuildsPanel(cardEl) : `
+      ${formsHtml}
 
-    <div class="section-card stats-section-card">
-      <div class="section-title">
-        <span>Base Stats</span>
-        <span class="section-note">Tap an item to preview boosts</span>
-      </div>
-      <div class="stats-toolbar">${itemHtml}</div>
-      <div class="stats-panel">
-        <div class="stat-grid">
-          ${makeStat('HP', statsObj.hp, true)}
-          ${makeStat('Atk', statsObj.attack, false, 'attack', activeAbilName, activeItem)}
-          ${makeStat('Def', statsObj.defense, false, 'defense', activeAbilName, activeItem)}
-          ${makeStat('SpA', statsObj['special-attack'], false, 'special-attack', activeAbilName, activeItem)}
-          ${makeStat('SpD', statsObj['special-defense'], false, 'special-defense', activeAbilName, activeItem)}
-          ${makeStat('Spe', statsObj.speed, false, 'speed', activeAbilName, activeItem)}
+      <div class="section-card stats-section-card">
+        <div class="section-title">
+          <span>Base Stats</span>
+          <span class="section-note">Tap an item to preview boosts</span>
+        </div>
+        <div class="stats-toolbar">${itemHtml}</div>
+        <div class="stats-panel">
+          <div class="stat-grid">
+            ${makeStat('HP', statsObj.hp, true)}
+            ${makeStat('Atk', statsObj.attack, false, 'attack', activeAbilName, activeItem)}
+            ${makeStat('Def', statsObj.defense, false, 'defense', activeAbilName, activeItem)}
+            ${makeStat('SpA', statsObj['special-attack'], false, 'special-attack', activeAbilName, activeItem)}
+            ${makeStat('SpD', statsObj['special-defense'], false, 'special-defense', activeAbilName, activeItem)}
+            ${makeStat('Spe', statsObj.speed, false, 'speed', activeAbilName, activeItem)}
+          </div>
         </div>
       </div>
-    </div>
+    `}
   </div>
 </div>`;
   }

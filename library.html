@@ -300,6 +300,60 @@
 }
 
 
+  /* --- ORGANIZER (sections / folders / move) --- */
+  .lib-header-actions { display: flex; gap: 8px; align-items: center; }
+  .lib-header-actions .lib-btn { display: inline-flex; align-items: center; gap: 6px; }
+  .lib-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .lib-side-add {
+      width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px;
+      margin-bottom: 12px; flex-shrink: 0;
+  }
+  .lib-side-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+  .lib-side-scroll ul { overflow: visible; }
+
+  .lib-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .lib-sec-edit {
+      background: none; border: none; color: #666; cursor: pointer; padding: 2px 4px;
+      font-size: 12px; opacity: 0.4; transition: 0.2s;
+  }
+  .lib-sec-head:hover .lib-sec-edit, .lib-sec-edit:focus { opacity: 1; }
+  .lib-sec-edit:hover { color: var(--accent); }
+  .lib-empty-hint { padding: 6px 12px; color: #555; font-size: 13px; font-style: italic; }
+
+  .org-note { font-size: 0.9rem; color: #888; line-height: 1.4; }
+
+  /* room for edit + move buttons stacked on the card */
+  .lc-header { padding: 12px 46px; min-height: 76px; }
+  .card-move-btn {
+      position: absolute; top: 42px; right: 8px; width: 30px; height: 30px;
+      background: rgba(0,0,0,0.5); border: 1px solid #555; border-radius: 4px; color: #ccc;
+      cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center;
+  }
+  .card-move-btn:hover { background: var(--accent); color: #000; border-color: var(--accent); }
+
+  /* --- PLAY ROLLS / QUICK GEN PANEL --- */
+  .pc-shell { display: flex; flex-direction: column; gap: 10px; max-width: 780px; }
+  .pc-row {
+      display: grid; grid-template-columns: 34px 1fr auto; gap: 14px; align-items: center;
+      background: var(--card-bg); border: 1px solid rgba(255,255,255,0.10); border-radius: 10px;
+      padding: 10px 14px; backdrop-filter: blur(10px);
+  }
+  .pc-row.is-hidden { opacity: 0.45; }
+  .pc-label { font-size: 1.1rem; font-weight: 800; color: #fff; }
+  .pc-sub { font-size: 0.85rem; color: #888; margin-top: 2px; }
+  .pc-tag {
+      display: inline-block; margin-left: 8px; padding: 1px 6px; vertical-align: middle;
+      font-size: 0.7rem; font-weight: 800; color: #888; border: 1px solid #444; border-radius: 4px;
+  }
+  .pc-actions { display: flex; gap: 6px; }
+  .pc-icon-btn {
+      width: 32px; height: 32px; background: rgba(0,0,0,0.5); border: 1px solid #555; border-radius: 4px;
+      color: #ccc; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: 0.2s;
+  }
+  .pc-icon-btn:hover:not(:disabled) { background: var(--accent); color: #000; border-color: var(--accent); }
+  .pc-icon-btn:disabled { opacity: 0.3; cursor: default; }
+
   @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
   @keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 </style>
@@ -310,10 +364,18 @@
       <div class="lib-sidebar" id="lib-cat-list"></div>
       <div class="lib-editor">
           <div class="lib-header">
-              <h2 id="lib-current-title">Category</h2>
-              <button class="lib-btn save" id="btn-lib-add" onclick="openEditModal(null)">
-                  <i class="fas fa-plus"></i> Add New
-              </button>
+              <h2 id="lib-current-title">Library</h2>
+              <div class="lib-header-actions">
+                  <button class="lib-btn" id="btn-folder-edit" onclick="openFolderEditModal()" title="Rename or delete this folder">
+                      <i class="fas fa-pen"></i> Edit
+                  </button>
+                  <button class="lib-btn" id="btn-folder-move" onclick="openFolderMoveModal()" title="Move this folder to another section">
+                      <i class="fas fa-share"></i> Move
+                  </button>
+                  <button class="lib-btn save" id="btn-lib-add" onclick="openEditModal(null)">
+                      <i class="fas fa-plus"></i> Add New
+                  </button>
+              </div>
           </div>
           <div id="lib-item-list" class="lib-scroll-area">
               <div style="padding:20px; text-align:center; color:#555;">Loading...</div>
@@ -343,6 +405,15 @@
       </div>
   </div>
 
+  <!-- ORGANIZER MODAL (sections / folders / moves) -->
+  <div class="modal-overlay" id="org-modal">
+      <div class="modal-box">
+          <div class="modal-title" id="org-heading">Organize</div>
+          <div id="org-body" style="display:flex; flex-direction:column; gap:15px;"></div>
+          <div class="modal-actions" id="org-actions"></div>
+      </div>
+  </div>
+
 <script>
   // FIREBASE SETUP
   const firebaseConfig = {
@@ -366,21 +437,27 @@
   });
   if(window.parent) window.parent.postMessage({ type: 'REQUEST_THEME' }, '*');
 
-  // CONFIG
-  const LIBRARY_SECTIONS = {
-      "Global Effects": {
-          "Rewards": { path: "library/rewards", theme: "purple" },
-          "Rules": { path: "library/rules", theme: "red" }
-      },
-      "Lists": {
-          "Game Modes": { path: "library/gameModes" },
-          "Legendary Trios": { path: "library/trios", type: "trio" },
-          "Side Options": { path: "library/sides" },
-          "Points List": { path: "library/points" },
-          "SP List": { path: "library/sp" },
-          "Shit Wheel": { path: "library/ShitWheelList" },
-          "Tokens": { path: "library/TokenList" },
-          "Fixed": { path: "library/fixed", type: "fixed" },
+  // CONFIG — default layout (only used the first time; after that /libraryLayout in Firebase is the source of truth)
+  const LAYOUT_PATH = 'libraryLayout';
+
+  const DEFAULT_LAYOUT = {
+      sections: [
+          { id: 'global', name: 'Global Effects', folders: ['rewards', 'rules'] },
+          { id: 'live',   name: 'Live', folders: ['playRolls', 'quickGen', 'gameModes', 'trios', 'sides', 'points', 'sp', 'shitWheel', 'tokens', 'fixed'] }
+      ],
+      folders: {
+          rewards:   { name: 'Rewards',         path: 'library/rewards',       theme: 'purple', builtin: true },
+          rules:     { name: 'Rules',           path: 'library/rules',         theme: 'red',    builtin: true },
+          gameModes: { name: 'Game Modes',      path: 'library/gameModes',     builtin: true },
+          trios:     { name: 'Legendary Trios', path: 'library/trios',         type: 'trio',  builtin: true },
+          sides:     { name: 'Side Options',    path: 'library/sides',         builtin: true },
+          points:    { name: 'Points List',     path: 'library/points',        builtin: true },
+          sp:        { name: 'SP List',         path: 'library/sp',            builtin: true },
+          shitWheel: { name: 'Shit Wheel',      path: 'library/ShitWheelList', builtin: true },
+          tokens:    { name: 'Tokens',          path: 'library/TokenList',     builtin: true },
+          fixed:     { name: 'Fixed',           path: 'library/fixed',         type: 'fixed', builtin: true },
+          playRolls: { name: 'Play Rolls',      path: 'playConfig/rolls',      type: 'playRolls', builtin: true },
+          quickGen:  { name: 'Quick Gen',       path: 'playConfig/quickGen',   type: 'quickGen',  builtin: true }
       }
   };
 
@@ -460,28 +537,658 @@ db.ref("library").on("value", snap => {
     if (currentType === "fixed") renderFixedPanel(fullLibraryData.fixed || {});
 });
 
-  function initLibrarySidebar() {
-      const listContainer = document.getElementById('lib-cat-list');
-      if(!listContainer) return;
-      listContainer.innerHTML = '';
-      let firstItem = null;
+  // =====================================================================
+  // LIBRARY ORGANIZER  (Sections -> Folders -> Modes)
+  // Layout is stored at /libraryLayout. A folder's data path never changes
+  // when you rename or move it, so Play/Gen keep reading library/gameModes etc.
+  // =====================================================================
+  let libLayout = null;
+  let currentFolderId = null;
 
-      for (const [sectionName, sectionItems] of Object.entries(LIBRARY_SECTIONS)) {
-          let header = document.createElement('h3');
-          header.innerText = sectionName;
-          listContainer.appendChild(header);
-          let ul = document.createElement('ul');
-          for (const [itemName, itemData] of Object.entries(sectionItems)) {
-              let li = document.createElement('li');
-              li.className = 'lib-cat-item';
-              li.innerText = itemName;
-              li.onclick = () => loadLibraryCategory(itemName, itemData.path, li, itemData.theme, itemData.type);
-              if(!firstItem) firstItem = { name: itemName, path: itemData.path, el: li, theme: itemData.theme, type: itemData.type };
-              ul.appendChild(li);
+  function newId() { return db.ref().push().key; }
+
+  function toList(raw) {
+      if (!raw) return [];
+      return (Array.isArray(raw) ? raw : Object.values(raw)).filter(v => v !== null && v !== undefined);
+  }
+
+  function normalizeLayout(raw) {
+      const src = raw || {};
+      const folders = src.folders || {};
+      const sections = toList(src.sections).map(s => ({
+          id: s.id || newId(),
+          name: s.name || 'Untitled',
+          folders: toList(s.folders).filter(fid => folders[fid])
+      }));
+      return { sections, folders };
+  }
+
+  function saveLayout() { return db.ref(LAYOUT_PATH).set(libLayout); }
+
+  function sectionOfFolder(fid) {
+      return libLayout ? libLayout.sections.find(s => s.folders.includes(fid)) : null;
+  }
+
+  function firstFolderId() {
+      for (const s of libLayout.sections) if (s.folders.length) return s.folders[0];
+      return null;
+  }
+
+  // Puts back any built-in folder (Game Modes, Rewards, etc.) that is missing from the layout.
+  // Built-ins can't be deleted, so if one is missing the layout is damaged, not intentional.
+  function repairLayout(layout) {
+      let changed = false;
+
+      DEFAULT_LAYOUT.sections.forEach(defSec => {
+          defSec.folders.forEach(fid => {
+              if (!layout.folders[fid]) {
+                  layout.folders[fid] = Object.assign({}, DEFAULT_LAYOUT.folders[fid]);
+                  changed = true;
+              }
+              if (layout.sections.some(s => s.folders.includes(fid))) return;
+
+              let sec = layout.sections.find(s => s.id === defSec.id);
+              if (!sec) {
+                  sec = { id: defSec.id, name: defSec.name, folders: [] };
+                  layout.sections.push(sec);
+              }
+              sec.folders.push(fid);
+              changed = true;
+          });
+      });
+
+      // Any custom folder that isn't in a section gets put back in the first section so it's never hidden
+      Object.keys(layout.folders).forEach(fid => {
+          if (layout.sections.some(s => s.folders.includes(fid))) return;
+          layout.sections[0].folders.push(fid);
+          changed = true;
+      });
+
+      return changed;
+  }
+
+  function initLibrary() {
+      db.ref(LAYOUT_PATH).on('value', snap => {
+          libLayout = normalizeLayout(snap.val());
+
+          // First run, or a damaged layout: rebuild and save; the listener fires again with the fixed version
+          if (repairLayout(libLayout)) { saveLayout(); return; }
+
+          renderSidebar();
+
+          if (currentFolderId && libLayout.folders[currentFolderId]) {
+              document.getElementById('lib-current-title').innerText = libLayout.folders[currentFolderId].name;
+              updateLibraryHeaderState();
+              return;
           }
-          listContainer.appendChild(ul);
+          const first = firstFolderId();
+          if (first) loadFolder(first);
+          else showEmptyLibrary();
+      });
+  }
+
+  function showEmptyLibrary() {
+      if (currentLibPath) db.ref(currentLibPath).off();
+      currentLibPath = null;
+      currentFolderId = null;
+      currentType = 'std';
+      document.getElementById('lib-current-title').innerText = 'Library';
+      updateLibraryHeaderState();
+      document.getElementById('lib-item-list').innerHTML =
+          '<div style="padding:20px; text-align:center; color:#555;">No folders yet. Use + Add in the sidebar to create a section and a folder.</div>';
+  }
+
+  function renderSidebar() {
+      const list = document.getElementById('lib-cat-list');
+      if (!list) return;
+      list.innerHTML = '';
+
+      const addBtn = document.createElement('button');
+      addBtn.className = 'lib-btn save lib-side-add';
+      addBtn.innerHTML = '<i class="fas fa-plus"></i> Add';
+      addBtn.onclick = openCreateModal;
+      list.appendChild(addBtn);
+
+      const scroll = document.createElement('div');
+      scroll.className = 'lib-side-scroll';
+
+      libLayout.sections.forEach(section => {
+          const h = document.createElement('h3');
+          h.className = 'lib-sec-head';
+          h.innerHTML = `<span>${escapeHtml(section.name)}</span>
+              <button class="lib-sec-edit" title="Edit section"><i class="fas fa-pen"></i></button>`;
+          h.querySelector('button').onclick = () => openSectionModal(section.id);
+          scroll.appendChild(h);
+
+          const ul = document.createElement('ul');
+          if (!section.folders.length) {
+              const empty = document.createElement('li');
+              empty.className = 'lib-empty-hint';
+              empty.innerText = 'No folders';
+              ul.appendChild(empty);
+          }
+          section.folders.forEach(fid => {
+              const li = document.createElement('li');
+              li.className = 'lib-cat-item' + (fid === currentFolderId ? ' active' : '');
+              li.dataset.fid = fid;
+              li.innerText = libLayout.folders[fid].name;
+              li.onclick = () => loadFolder(fid);
+              ul.appendChild(li);
+          });
+          scroll.appendChild(ul);
+      });
+
+      list.appendChild(scroll);
+  }
+
+  function loadFolder(fid) {
+      const f = libLayout.folders[fid];
+      if (!f) return;
+      if (fid === currentFolderId && currentLibPath === f.path) return; // already open
+      currentFolderId = fid;
+      loadLibraryCategory(f.name, f.path, null, f.theme, f.type || 'std');
+      document.querySelectorAll('.lib-cat-item').forEach(li => li.classList.toggle('active', li.dataset.fid === fid));
+  }
+
+  // ---------- Generic organizer modal ----------
+  function openOrgModal(title, bodyHtml, actions) {
+      document.getElementById('org-heading').innerText = title;
+      document.getElementById('org-body').innerHTML = bodyHtml;
+      const act = document.getElementById('org-actions');
+      act.innerHTML = '';
+      actions.forEach(a => {
+          const b = document.createElement('button');
+          b.className = 'lib-btn ' + (a.cls || '');
+          b.innerText = a.label;
+          b.onclick = a.onClick;
+          if (a.left) b.style.marginRight = 'auto';
+          act.appendChild(b);
+      });
+      document.getElementById('org-modal').style.display = 'flex';
+      const first = document.querySelector('#org-body input');
+      if (first) first.focus();
+  }
+
+  window.closeOrgModal = function() {
+      document.getElementById('org-modal').style.display = 'none';
+  };
+
+  function sectionOptionsHtml(selectedId) {
+      return libLayout.sections.map(s =>
+          `<option value="${escapeHtml(s.id)}"${s.id === selectedId ? ' selected' : ''}>${escapeHtml(s.name)}</option>`
+      ).join('');
+  }
+
+  // ---------- + Add (section or folder) ----------
+  function openCreateModal() {
+      const hasSections = libLayout.sections.length > 0;
+      const curSec = sectionOfFolder(currentFolderId);
+      openOrgModal('Add to Library', `
+          <div class="modal-inp-group">
+              <div class="modal-label">Add a</div>
+              <select class="modal-input" id="org-kind" onchange="toggleCreateKind()">
+                  <option value="folder"${hasSections ? ' selected' : ''}>Folder</option>
+                  <option value="section"${hasSections ? '' : ' selected'}>Section</option>
+              </select>
+          </div>
+          <div class="modal-inp-group">
+              <div class="modal-label">Name</div>
+              <input class="modal-input" id="org-name" placeholder="Name">
+          </div>
+          <div id="org-folder-fields" style="display:flex; flex-direction:column; gap:15px;">
+              <div class="modal-inp-group">
+                  <div class="modal-label">Put it in section</div>
+                  <select class="modal-input" id="org-section">${sectionOptionsHtml(curSec ? curSec.id : null)}</select>
+              </div>
+              <div class="modal-inp-group">
+                  <div class="modal-label">Folder type</div>
+                  <select class="modal-input" id="org-type">
+                      <option value="std">Standard list</option>
+                      <option value="trio">Legendary trios (shows sprites)</option>
+                  </select>
+              </div>
+          </div>
+      `, [
+          { label: 'Cancel', onClick: closeOrgModal },
+          { label: 'Create', cls: 'save', onClick: createFromModal }
+      ]);
+      toggleCreateKind();
+  }
+
+  window.toggleCreateKind = function() {
+      const isFolder = document.getElementById('org-kind').value === 'folder';
+      document.getElementById('org-folder-fields').style.display = isFolder ? 'flex' : 'none';
+  };
+
+  function createFromModal() {
+      const kind = document.getElementById('org-kind').value;
+      const name = document.getElementById('org-name').value.trim();
+      if (!name) { alert('Enter a name.'); return; }
+
+      if (kind === 'section') {
+          libLayout.sections.push({ id: newId(), name, folders: [] });
+          saveLayout();
+          closeOrgModal();
+          return;
       }
-      if(firstItem) loadLibraryCategory(firstItem.name, firstItem.path, firstItem.el, firstItem.theme, firstItem.type);
+
+      const sec = libLayout.sections.find(s => s.id === document.getElementById('org-section').value);
+      if (!sec) { alert('Create a section first.'); return; }
+
+      const fid = newId();
+      const folder = { name, path: `libraryCustom/${fid}` };
+      if (document.getElementById('org-type').value === 'trio') folder.type = 'trio';
+      libLayout.folders[fid] = folder;
+      sec.folders.push(fid);
+      closeOrgModal();
+      saveLayout().then(() => loadFolder(fid));
+  }
+
+  // ---------- Section edit (rename / reorder / delete) ----------
+  function openSectionModal(sid) {
+      const idx = libLayout.sections.findIndex(s => s.id === sid);
+      const sec = libLayout.sections[idx];
+      if (!sec) return;
+      const isEmpty = sec.folders.length === 0;
+
+      openOrgModal('Edit Section', `
+          <div class="modal-inp-group">
+              <div class="modal-label">Section name</div>
+              <input class="modal-input" id="org-name" value="${escapeHtml(sec.name)}">
+          </div>
+          <div class="modal-inp-group">
+              <div class="modal-label">Order</div>
+              <div style="display:flex; gap:8px;">
+                  <button class="lib-btn" ${idx === 0 ? 'disabled' : ''} onclick="moveSection('${sid}', -1)"><i class="fas fa-arrow-up"></i> Up</button>
+                  <button class="lib-btn" ${idx === libLayout.sections.length - 1 ? 'disabled' : ''} onclick="moveSection('${sid}', 1)"><i class="fas fa-arrow-down"></i> Down</button>
+              </div>
+          </div>
+          <div class="org-note">${isEmpty
+              ? 'Deleting removes this section.'
+              : 'Move or delete the folders in this section before deleting it.'}</div>
+      `, [
+          ...(isEmpty ? [{ label: 'Delete', cls: 'del', left: true, onClick: () => deleteSection(sid) }] : []),
+          { label: 'Cancel', onClick: closeOrgModal },
+          { label: 'Save', cls: 'save', onClick: () => {
+              const name = document.getElementById('org-name').value.trim();
+              if (!name) { alert('Enter a name.'); return; }
+              sec.name = name;
+              saveLayout();
+              closeOrgModal();
+          }}
+      ]);
+  }
+
+  window.moveSection = function(sid, dir) {
+      const idx = libLayout.sections.findIndex(s => s.id === sid);
+      const to = idx + dir;
+      if (idx < 0 || to < 0 || to >= libLayout.sections.length) return;
+      const [sec] = libLayout.sections.splice(idx, 1);
+      libLayout.sections.splice(to, 0, sec);
+      saveLayout();
+      closeOrgModal();
+  };
+
+  function deleteSection(sid) {
+      const sec = libLayout.sections.find(s => s.id === sid);
+      if (!sec || sec.folders.length) return;
+      if (!confirm(`Delete section "${sec.name}"?`)) return;
+      libLayout.sections = libLayout.sections.filter(s => s.id !== sid);
+      saveLayout();
+      closeOrgModal();
+  }
+
+  // ---------- Folder Edit (rename / delete) ----------
+  window.openFolderEditModal = function() {
+      const f = libLayout && libLayout.folders[currentFolderId];
+      if (!f) return;
+
+      openOrgModal('Edit Folder', `
+          <div class="modal-inp-group">
+              <div class="modal-label">Folder name</div>
+              <input class="modal-input" id="org-name" value="${escapeHtml(f.name)}">
+          </div>
+          <div class="org-note">${f.builtin
+              ? 'This folder feeds the Play and Gen tabs, so it can be renamed or moved but not deleted.'
+              : 'Deleting removes this folder and every mode inside it.'}</div>
+      `, [
+          ...(f.builtin ? [] : [{ label: 'Delete', cls: 'del', left: true, onClick: deleteCurrentFolder }]),
+          { label: 'Cancel', onClick: closeOrgModal },
+          { label: 'Save', cls: 'save', onClick: () => {
+              const name = document.getElementById('org-name').value.trim();
+              if (!name) { alert('Enter a name.'); return; }
+              f.name = name;
+              saveLayout();
+              closeOrgModal();
+          }}
+      ]);
+  };
+
+  function deleteCurrentFolder() {
+      const fid = currentFolderId;
+      const f = libLayout.folders[fid];
+      if (!f || f.builtin) return;
+      const count = currentType === 'fixed' ? 0 : currentItems.length;
+      if (!confirm(`Delete "${f.name}"${count ? ` and its ${count} mode(s)` : ''}? This can't be undone.`)) return;
+
+      if (currentLibPath) db.ref(currentLibPath).off();
+      currentLibPath = null;
+      currentFolderId = null;
+
+      libLayout.sections.forEach(s => { s.folders = s.folders.filter(id => id !== fid); });
+      delete libLayout.folders[fid];
+
+      // Layout + folder data removed in one write so nothing re-renders half-done
+      const updates = {};
+      updates[LAYOUT_PATH] = libLayout;
+      updates[f.path] = null;
+      db.ref().update(updates);
+      closeOrgModal();
+  }
+
+  // ---------- Folder Move (to any section, any position) ----------
+  window.openFolderMoveModal = function() {
+      const f = libLayout && libLayout.folders[currentFolderId];
+      if (!f) return;
+      const cur = sectionOfFolder(currentFolderId);
+
+      openOrgModal(`Move "${f.name}"`, `
+          <div class="modal-inp-group">
+              <div class="modal-label">Section</div>
+              <select class="modal-input" id="org-section" onchange="fillFolderPositions()">${sectionOptionsHtml(cur ? cur.id : null)}</select>
+          </div>
+          <div class="modal-inp-group">
+              <div class="modal-label">Position</div>
+              <select class="modal-input" id="org-pos"></select>
+          </div>
+      `, [
+          { label: 'Cancel', onClick: closeOrgModal },
+          { label: 'Move', cls: 'save', onClick: moveFolderFromModal }
+      ]);
+      fillFolderPositions();
+  };
+
+  window.fillFolderPositions = function() {
+      const sec = libLayout.sections.find(s => s.id === document.getElementById('org-section').value);
+      const pos = document.getElementById('org-pos');
+      if (!sec || !pos) return;
+      const others = sec.folders.filter(id => id !== currentFolderId);
+      const curIdx = sec.folders.indexOf(currentFolderId);
+      const selected = curIdx >= 0 ? curIdx : others.length;
+
+      let html = `<option value="0"${selected === 0 ? ' selected' : ''}>At the top</option>`;
+      others.forEach((id, i) => {
+          html += `<option value="${i + 1}"${selected === i + 1 ? ' selected' : ''}>After ${escapeHtml(libLayout.folders[id].name)}</option>`;
+      });
+      pos.innerHTML = html;
+  };
+
+  function moveFolderFromModal() {
+      const fid = currentFolderId;
+      const target = libLayout.sections.find(s => s.id === document.getElementById('org-section').value);
+      if (!target) return;
+      const pos = parseInt(document.getElementById('org-pos').value, 10) || 0;
+
+      libLayout.sections.forEach(s => { s.folders = s.folders.filter(id => id !== fid); });
+      target.folders.splice(pos, 0, fid);
+      saveLayout();
+      closeOrgModal();
+  }
+
+  // ---------- Mode Move (to another folder) ----------
+  window.openItemMoveModal = function(key) {
+      const item = currentItems.find(i => i.key == key);
+      if (!item) return;
+      const title = (typeof item.val === 'object') ? (item.val.text || 'Untitled') : item.val;
+
+      let options = '';
+      libLayout.sections.forEach(sec => {
+          const opts = sec.folders
+              .filter(fid => fid !== currentFolderId && isListFolder(libLayout.folders[fid]))
+              .map(fid => `<option value="${escapeHtml(fid)}">${escapeHtml(libLayout.folders[fid].name)}</option>`)
+              .join('');
+          if (opts) options += `<optgroup label="${escapeHtml(sec.name)}">${opts}</optgroup>`;
+      });
+
+      if (!options) { alert('There are no other folders to move this into. Create one with + Add.'); return; }
+
+      openOrgModal(`Move "${title}"`, `
+          <div class="modal-inp-group">
+              <div class="modal-label">Move to folder</div>
+              <select class="modal-input" id="org-target">${options}</select>
+          </div>
+      `, [
+          { label: 'Cancel', onClick: closeOrgModal },
+          { label: 'Move', cls: 'save', onClick: () => moveItemFromModal(key) }
+      ]);
+  };
+
+  async function moveItemFromModal(key) {
+      const target = libLayout.folders[document.getElementById('org-target').value];
+      const item = currentItems.find(i => i.key == key);
+      if (!target || !item || !currentLibPath) return;
+
+      const payload = (typeof item.val === 'object')
+          ? Object.assign({ text: '', note: '' }, item.val)
+          : { text: String(item.val || ''), note: '' };
+
+      const remaining = currentItems.filter(i => i.key != key).map(i => i.val);
+      const snap = await db.ref(target.path).once('value');
+      const targetList = toList(snap.val());
+      targetList.push(payload);
+
+      const updates = {};
+      updates[currentLibPath] = remaining.length ? remaining : null;
+      updates[target.path] = targetList;
+      await db.ref().update(updates);
+      closeOrgModal();
+  }
+
+  // =====================================================================
+  // PLAY ROLLS + QUICK GEN FOLDERS
+  // Saved to /playConfig/rolls and /playConfig/quickGen; play.html reads them live.
+  // Keep these defaults identical to the ones in play.html.
+  // =====================================================================
+  const DEFAULT_PLAY_ROLLS = [
+      { id: 'mode',   key: 'mode',   label: 'Game Mode',  source: 'library/gameModes', builtin: true },
+      { id: 'side',   key: 'side',   label: 'Side Quest', source: 'library/sides',     builtin: true },
+      { id: 'points', key: 'points', label: 'Points',     source: 'library/points',    builtin: true },
+      { id: 'sp',     key: 'sp',     label: 'SP',         source: 'library/sp',        builtin: true }
+  ];
+
+  const DEFAULT_QUICK_GEN = [
+      { id: 'type',   kind: 'type',   label: 'Type',        builtin: true },
+      { id: 'legend', kind: 'legend', label: 'Legend Trio', builtin: true },
+      { id: 'colour', kind: 'colour', label: 'Colour',      builtin: true },
+      { id: 'rng',    kind: 'rng',    label: 'RNG (1-9)',   builtin: true },
+      { id: 'shit',   kind: 'shit',   label: '💩 WHEEL',    builtin: true },
+      { id: 'coin',   kind: 'coin',   label: '🪙',          builtin: true },
+      { id: 'x2',     kind: 'x2',     label: 'x2',          builtin: true },
+      { id: 'x3',     kind: 'x3',     label: 'x3',          builtin: true }
+  ];
+
+  const QG_KIND_TEXT = {
+      type: 'Random Pokémon types',
+      colour: 'Random colours',
+      rng: 'Random numbers 1 to 9',
+      legend: 'Picks from Legendary Trios',
+      shit: 'Spins the Shit Wheel',
+      coin: 'Coin flip',
+      x2: 'Toggle: roll 2 at a time',
+      x3: 'Toggle: roll 3 at a time'
+  };
+
+  let playConfigList = [];
+
+  function isPlayConfigType(t) { return t === 'playRolls' || t === 'quickGen'; }
+  function isListFolder(f) { return !!f && (!f.type || f.type === 'trio'); }
+
+  function normalizeConfigList(raw, defaults) {
+      const saved = (Array.isArray(raw) ? raw : Object.values(raw || {}))
+          .filter(item => item && item.id);
+
+      const out = saved.map(item => {
+          const def = defaults.find(d => d.id === item.id);
+          return Object.assign({}, def || {}, item, { hidden: !!item.hidden });
+      });
+
+      defaults.forEach(def => {
+          if (!out.some(item => item.id === def.id)) out.push(Object.assign({ hidden: false }, def));
+      });
+
+      return out;
+  }
+
+  function folderNameByPath(path) {
+      const f = libLayout && Object.values(libLayout.folders).find(x => x.path === path);
+      return f ? f.name : 'a missing folder';
+  }
+
+  function listFolderOptions(selectedPath) {
+      let html = '';
+      libLayout.sections.forEach(sec => {
+          const opts = sec.folders
+              .map(fid => libLayout.folders[fid])
+              .filter(isListFolder)
+              .map(f => `<option value="${escapeHtml(f.path)}"${f.path === selectedPath ? ' selected' : ''}>${escapeHtml(f.name)}</option>`)
+              .join('');
+          if (opts) html += `<optgroup label="${escapeHtml(sec.name)}">${opts}</optgroup>`;
+      });
+      return html;
+  }
+
+  function describePlayItem(item) {
+      if (currentType === 'playRolls') return 'Rolls from ' + folderNameByPath(item.source);
+      if (item.kind === 'pick') return 'Random pick per player from ' + folderNameByPath(item.source);
+      if (item.kind === 'wheel') return 'Wheel (name + note) from ' + folderNameByPath(item.source);
+      return QG_KIND_TEXT[item.kind] || '';
+  }
+
+  function renderPlayConfigPanel(raw) {
+      const defaults = currentType === 'playRolls' ? DEFAULT_PLAY_ROLLS : DEFAULT_QUICK_GEN;
+      playConfigList = normalizeConfigList(raw, defaults);
+
+      const container = document.getElementById('lib-item-list');
+      if (!container) return;
+      container.classList.add('fixed-mode');
+
+      const help = currentType === 'playRolls'
+          ? 'These are the cards in the Play section. PLAY rolls every visible card. Add a roll to pull from any Library folder, hide the ones you don\u2019t need, and use the arrows to change the order.'
+          : 'These are the Quick Gen buttons. Add a button that picks from any Library folder, hide the ones you don\u2019t need, and use the arrows to change the order.';
+
+      const last = playConfigList.length - 1;
+      const rows = playConfigList.map((item, i) => `
+          <div class="pc-row${item.hidden ? ' is-hidden' : ''}">
+              <button class="pc-icon-btn" title="${item.hidden ? 'Show in Play' : 'Hide from Play'}" onclick="togglePlayItemHidden('${item.id}')">
+                  <i class="fas ${item.hidden ? 'fa-eye-slash' : 'fa-eye'}"></i>
+              </button>
+              <div>
+                  <div class="pc-label">${escapeHtml(item.label)}${item.builtin ? '<span class="pc-tag">Built-in</span>' : ''}${item.hidden ? '<span class="pc-tag">Hidden</span>' : ''}</div>
+                  <div class="pc-sub">${escapeHtml(describePlayItem(item))}</div>
+              </div>
+              <div class="pc-actions">
+                  <button class="pc-icon-btn" title="Move up" ${i === 0 ? 'disabled' : ''} onclick="movePlayItem('${item.id}', -1)"><i class="fas fa-arrow-up"></i></button>
+                  <button class="pc-icon-btn" title="Move down" ${i === last ? 'disabled' : ''} onclick="movePlayItem('${item.id}', 1)"><i class="fas fa-arrow-down"></i></button>
+                  <button class="pc-icon-btn" title="Edit" onclick="openPlayItemModal('${item.id}')"><i class="fas fa-pen"></i></button>
+              </div>
+          </div>
+      `).join('');
+
+      container.innerHTML = `<div class="pc-shell"><div class="fixed-help">${help}</div>${rows}</div>`;
+  }
+
+  function savePlayConfig() {
+      return db.ref(currentLibPath).set(playConfigList);
+  }
+
+  window.togglePlayItemHidden = function(id) {
+      const item = playConfigList.find(x => x.id === id);
+      if (!item) return;
+      item.hidden = !item.hidden;
+      savePlayConfig();
+  };
+
+  window.movePlayItem = function(id, dir) {
+      const idx = playConfigList.findIndex(x => x.id === id);
+      const to = idx + dir;
+      if (idx < 0 || to < 0 || to >= playConfigList.length) return;
+      const [item] = playConfigList.splice(idx, 1);
+      playConfigList.splice(to, 0, item);
+      savePlayConfig();
+  };
+
+  // Add (id = null) or edit a roll / quick gen button
+  window.openPlayItemModal = function(id) {
+      const isRolls = currentType === 'playRolls';
+      const item = id ? playConfigList.find(x => x.id === id) : null;
+      if (id && !item) return;
+
+      const folderOpts = listFolderOptions(item ? item.source : null);
+      if (!folderOpts) { alert('Create a Library folder first so there is something to roll from.'); return; }
+
+      const isNew = !item;
+      const showSource = isRolls || isNew || item.kind === 'pick' || item.kind === 'wheel';
+      const showStyle = !isRolls && (isNew || item.kind === 'pick' || item.kind === 'wheel');
+      const noun = isRolls ? 'Roll' : 'Button';
+
+      openOrgModal(`${isNew ? 'Add' : 'Edit'} ${noun}`, `
+          <div class="modal-inp-group">
+              <div class="modal-label">${isRolls ? 'Card title' : 'Button text'}</div>
+              <input class="modal-input" id="pc-label" value="${escapeHtml(item ? item.label : '')}" placeholder="${isRolls ? 'e.g. Item Clause' : 'e.g. Starter'}">
+          </div>
+          ${showStyle ? `
+          <div class="modal-inp-group">
+              <div class="modal-label">What it does</div>
+              <select class="modal-input" id="pc-kind">
+                  <option value="pick"${item && item.kind === 'wheel' ? '' : ' selected'}>Random pick for each player (works with x2 / x3)</option>
+                  <option value="wheel"${item && item.kind === 'wheel' ? ' selected' : ''}>Wheel: one pick, name and note</option>
+              </select>
+          </div>` : ''}
+          ${showSource ? `
+          <div class="modal-inp-group">
+              <div class="modal-label">Pull from folder</div>
+              <select class="modal-input" id="pc-source">${folderOpts}</select>
+          </div>` : `
+          <div class="org-note">${escapeHtml(QG_KIND_TEXT[item.kind] || '')}. Built-in buttons can be renamed, hidden or reordered.</div>`}
+          ${item && item.builtin && isRolls ? '<div class="org-note">Built-in rolls can be renamed, hidden or reordered, but not deleted.</div>' : ''}
+      `, [
+          ...(item && !item.builtin ? [{ label: 'Delete', cls: 'del', left: true, onClick: () => deletePlayItem(item.id) }] : []),
+          { label: 'Cancel', onClick: closeOrgModal },
+          { label: isNew ? 'Add' : 'Save', cls: 'save', onClick: () => savePlayItemFromModal(item) }
+      ]);
+  };
+
+  function savePlayItemFromModal(item) {
+      const label = document.getElementById('pc-label').value.trim();
+      if (!label) { alert('Enter a name.'); return; }
+
+      const sourceEl = document.getElementById('pc-source');
+      const kindEl = document.getElementById('pc-kind');
+      const isRolls = currentType === 'playRolls';
+
+      if (!item) {
+          const id = (isRolls ? 'roll_' : 'qg_') + Date.now().toString(36);
+          const fresh = isRolls
+              ? { id, key: id, label, source: sourceEl.value, hidden: false }
+              : { id, kind: kindEl.value, label, source: sourceEl.value, hidden: false };
+          playConfigList.push(fresh);
+      } else {
+          item.label = label;
+          if (sourceEl) item.source = sourceEl.value;
+          if (kindEl) item.kind = kindEl.value;
+      }
+
+      savePlayConfig();
+      closeOrgModal();
+  }
+
+  function deletePlayItem(id) {
+      const item = playConfigList.find(x => x.id === id);
+      if (!item || item.builtin) return;
+      if (!confirm(`Delete "${item.label}"? The folder and its modes are kept.`)) return;
+      playConfigList = playConfigList.filter(x => x.id !== id);
+      savePlayConfig();
+      closeOrgModal();
   }
 
   function loadLibraryCategory(name, dbPath, el, theme, type="std") {
@@ -506,13 +1213,18 @@ container.innerHTML = '<div style="padding:20px; text-align:center; color:#888;"
 db.ref(currentLibPath).on('value', snap => {
     let val = snap.val();
 
-    if (type === 'trio' && !val) {
+    if (type === 'trio' && !val && dbPath === 'library/trios') {
         db.ref(currentLibPath).set(DEFAULT_TRIOS);
         return;
     }
 
     if (type === 'fixed') {
         renderFixedPanel(val || {});
+        return;
+    }
+
+    if (isPlayConfigType(type)) {
+        renderPlayConfigPanel(val);
         return;
     }
 
@@ -523,10 +1235,16 @@ db.ref(currentLibPath).on('value', snap => {
 
   function updateLibraryHeaderState() {
     const addBtn = document.getElementById('btn-lib-add');
+    const moveBtn = document.getElementById('btn-folder-move');
+    const editBtn = document.getElementById('btn-folder-edit');
     const container = document.getElementById('lib-item-list');
-    if (addBtn) addBtn.style.display = (currentType === 'fixed') ? 'none' : 'inline-flex';
-    if (container) container.classList.toggle('fixed-mode', currentType === 'fixed');
-}
+    const hasFolder = !!currentFolderId;
+
+    if (addBtn) addBtn.style.display = (hasFolder && currentType !== 'fixed') ? 'inline-flex' : 'none';
+    if (moveBtn) moveBtn.style.display = hasFolder ? 'inline-flex' : 'none';
+    if (editBtn) editBtn.style.display = hasFolder ? 'inline-flex' : 'none';
+    if (container) container.classList.toggle('fixed-mode', currentType === 'fixed' || isPlayConfigType(currentType));
+  }
 
 function normalizeLibEntry(item) {
     return {
@@ -893,7 +1611,8 @@ window.toggleFixedPairLock = function(key) {
           header.className = 'lc-header';
           header.innerHTML = `
              <div class="lc-title">${textVal}</div>
-             <button class="card-edit-btn" onclick="openEditModal('${item.key}')"><i class="fas fa-pen"></i></button>
+             <button class="card-edit-btn" title="Edit" onclick="openEditModal('${item.key}')"><i class="fas fa-pen"></i></button>
+             <button class="card-move-btn" title="Move to another folder" onclick="openItemMoveModal('${item.key}')"><i class="fas fa-share"></i></button>
           `;
 
           const body = document.createElement('div');
@@ -998,6 +1717,7 @@ window.toggleFixedPairLock = function(key) {
   const btnDel = document.getElementById('btn-delete');
 
   window.openEditModal = function(key) {
+      if (isPlayConfigType(currentType)) { openPlayItemModal(key); return; }
       editingKey = key;
       modal.style.display = 'flex';
 
@@ -1044,14 +1764,14 @@ window.toggleFixedPairLock = function(key) {
   }
 
   window.deleteCurrentItem = function() {
-      if(!currentLibPath || !editingKey) return;
+      if(!currentLibPath || editingKey === null) return;
       if(confirm("Are you sure you want to delete this item?")) {
           db.ref(currentLibPath + '/' + editingKey).set(null);
           closeModal();
       }
   }
 
-  initLibrarySidebar();
+  initLibrary();
 </script>
 </body>
 </html>
