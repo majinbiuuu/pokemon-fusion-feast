@@ -73,41 +73,36 @@
       grid-auto-rows: min-content; gap: 20px; align-content: start; 
   }
 
-  /* --- CARD STYLING --- */
-  .lib-card {
-      background: var(--card-bg); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column;
-      border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: transform 0.2s, box-shadow 0.2s;
-      position: relative; animation: fadeIn 0.3s ease; backdrop-filter: blur(10px);
-      cursor: grab; 
+  /* --- LIST ROWS (game modes, sides, points, SP, trios, rewards, wheel, tokens, rules) --- */
+  .lib-scroll-area.list-mode { display: block; grid-template-columns: none; padding-right: 0; }
+  .li-shell { display: flex; flex-direction: column; gap: 8px; max-width: 780px; }
+  .li-meta { font-size: 0.85rem; color: #777; padding: 0 2px 4px; }
+  .li-row {
+      display: grid; grid-template-columns: 18px 1fr auto; gap: 14px; align-items: center;
+      background: var(--card-bg); border: 1px solid rgba(255,255,255,0.10); border-radius: 10px;
+      padding: 12px 14px; backdrop-filter: blur(10px); cursor: grab;
+      transition: border-color 0.15s;
   }
-  .lib-card:active { cursor: grabbing; transform: scale(0.98); }
-  .lib-card:hover { border-color: #666; box-shadow: 0 5px 15px rgba(0,0,0,0.5); }
-  .lib-card.dragging { opacity: 0.5; border: 2px dashed var(--accent); }
-
-  .lc-header {
-      background: var(--card-header-bg); padding: 12px 15px; display: flex; align-items: center; justify-content: center;
-      border-bottom: 1px solid #444; position: relative;
+  .li-row:hover { border-color: rgba(255,255,255,0.22); }
+  .li-row:active { cursor: grabbing; }
+  .li-row.dragging { opacity: 0.5; border: 1px dashed var(--accent); }
+  .li-row.drop-target { border-color: var(--accent); }
+  .li-grip { color: #555; font-size: 0.85rem; text-align: center; }
+  .li-row:hover .li-grip { color: #999; }
+  .li-text { min-width: 0; }
+  .li-title { font-size: 1.1rem; font-weight: 800; color: #fff; line-height: 1.3; overflow-wrap: anywhere; }
+  .li-title.is-empty { color: #666; font-style: italic; font-weight: 600; }
+  .li-note {
+      font-size: 0.9rem; color: #999; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+      margin-top: 3px; max-width: 68ch;
   }
-  .lc-title {
-      font-size: 3rem; font-weight: 900; color: var(--card-header-txt); text-align: center; 
-      text-transform: uppercase; margin: 0; width: 100%; white-space: normal; /* Allow wrap in view mode */
-      line-height: 1.2;
+  .li-sprites { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 6px; }
+  .li-sprite { width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.5)); }
+  .li-row .pc-actions { align-self: start; }
+  .li-empty {
+      max-width: 780px; padding: 28px 16px; text-align: center; color: #777;
+      border: 1px dashed rgba(255,255,255,0.12); border-radius: 10px;
   }
-
-  .lc-body { padding: 20px; display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; }
-  .lc-note { font-size: 1.1rem; color: #ccc; line-height: 1.4; white-space: pre-wrap; }
-
-  /* EDIT BTN ON CARD */
-  .card-edit-btn {
-      position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; 
-      background: rgba(0,0,0,0.5); border: 1px solid #555; border-radius: 4px; color: #ccc; 
-      cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center;
-  }
-  .card-edit-btn:hover { background: var(--accent); color: #000; border-color: var(--accent); }
-
-  /* TRIO IMAGES */
-  .trio-grid { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 10px; }
-  .trio-sprite { width: 60px; height: 60px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.5)); }
 
   /* --- MODAL STYLES --- */
   .modal-overlay {
@@ -323,15 +318,6 @@
 
   .org-note { font-size: 0.9rem; color: #888; line-height: 1.4; }
 
-  /* room for edit + move buttons stacked on the card */
-  .lc-header { padding: 12px 46px; min-height: 76px; }
-  .card-move-btn {
-      position: absolute; top: 42px; right: 8px; width: 30px; height: 30px;
-      background: rgba(0,0,0,0.5); border: 1px solid #555; border-radius: 4px; color: #ccc;
-      cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center;
-  }
-  .card-move-btn:hover { background: var(--accent); color: #000; border-color: var(--accent); }
-
   /* --- PLAY ROLLS / QUICK GEN PANEL --- */
   .pc-shell { display: flex; flex-direction: column; gap: 10px; max-width: 780px; }
   .pc-row {
@@ -354,7 +340,6 @@
   .pc-icon-btn:hover:not(:disabled) { background: var(--accent); color: #000; border-color: var(--accent); }
   .pc-icon-btn:disabled { opacity: 0.3; cursor: default; }
 
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
   @keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 </style>
 </head>
@@ -1243,7 +1228,11 @@ db.ref(currentLibPath).on('value', snap => {
     if (addBtn) addBtn.style.display = (hasFolder && currentType !== 'fixed') ? 'inline-flex' : 'none';
     if (moveBtn) moveBtn.style.display = hasFolder ? 'inline-flex' : 'none';
     if (editBtn) editBtn.style.display = hasFolder ? 'inline-flex' : 'none';
-    if (container) container.classList.toggle('fixed-mode', currentType === 'fixed' || isPlayConfigType(currentType));
+    const isPanel = currentType === 'fixed' || isPlayConfigType(currentType);
+    if (container) {
+        container.classList.toggle('fixed-mode', isPanel);
+        container.classList.toggle('list-mode', !isPanel);
+    }
   }
 
 function normalizeLibEntry(item) {
@@ -1578,63 +1567,90 @@ window.toggleFixedPairLock = function(key) {
       }
   }
 
+  function trioSpriteSlug(name) {
+      let clean = name.toLowerCase().replace(/[ .]/g, '-').replace(/'/g, '').replace('é','e');
+      if (clean.includes('urshifu')) clean = 'urshifu-single-strike';
+      return clean;
+  }
+
   function renderItems() {
-    const container = document.getElementById('lib-item-list');
-    container.classList.remove('fixed-mode');
-    container.innerHTML = '';
+      const container = document.getElementById('lib-item-list');
+      container.classList.remove('fixed-mode');
+      container.classList.add('list-mode');
+      container.innerHTML = '';
 
       if (currentItems.length === 0) {
-          container.innerHTML = '<div style="padding:20px; text-align:center; color:#555;">List is empty. Add a new item.</div>';
-          return; 
+          container.innerHTML = '<div class="li-empty">This folder is empty. Use Add New to create the first entry.</div>';
+          return;
       }
 
+      const shell = document.createElement('div');
+      shell.className = 'li-shell';
+      shell.id = 'li-shell';
+
+      const meta = document.createElement('div');
+      meta.className = 'li-meta';
+      meta.textContent = `${currentItems.length} ${currentItems.length === 1 ? 'entry' : 'entries'}. Drag a row or use the arrows to reorder.`;
+      shell.appendChild(meta);
+
+      const last = currentItems.length - 1;
+
       currentItems.forEach((item, index) => {
-          let textVal = (typeof item.val === 'object') ? (item.val.text || "") : item.val;
-          let noteVal = (typeof item.val === 'object') ? (item.val.note || "") : "";
+          const textVal = (typeof item.val === 'object' && item.val !== null) ? (item.val.text || "") : item.val;
+          const noteVal = (typeof item.val === 'object' && item.val !== null) ? (item.val.note || "") : "";
 
-          const card = document.createElement('div');
-          card.className = 'lib-card';
-          card.setAttribute('draggable', 'true');
-          
-          // STORE ORIGINAL INDEX TO TRACK DATA
-          card.dataset.index = index; 
+          const row = document.createElement('div');
+          row.className = 'li-row';
+          row.setAttribute('draggable', 'true');
+          row.dataset.index = index; // original index, used to rebuild order after a drag
 
-          // Drag Events
-          card.addEventListener('dragstart', dragStart);
-          card.addEventListener('dragover', dragOver);
-          card.addEventListener('drop', drop);
-          card.addEventListener('dragenter', dragEnter);
-          card.addEventListener('dragleave', dragLeave);
-          card.addEventListener('dragend', dragEnd); // <-- NEW LISTENER
+          row.addEventListener('dragstart', dragStart);
+          row.addEventListener('dragover', dragOver);
+          row.addEventListener('drop', drop);
+          row.addEventListener('dragenter', dragEnter);
+          row.addEventListener('dragleave', dragLeave);
+          row.addEventListener('dragend', dragEnd);
 
-          const header = document.createElement('div');
-          header.className = 'lc-header';
-          header.innerHTML = `
-             <div class="lc-title">${textVal}</div>
-             <button class="card-edit-btn" title="Edit" onclick="openEditModal('${item.key}')"><i class="fas fa-pen"></i></button>
-             <button class="card-move-btn" title="Move to another folder" onclick="openItemMoveModal('${item.key}')"><i class="fas fa-share"></i></button>
-          `;
-
-          const body = document.createElement('div');
-          body.className = 'lc-body';
-
-          if(currentType === 'trio') {
-              let pokemonNames = noteVal.split(',').map(s => s.trim()).filter(s => s.length > 0);
-              let spriteHtml = pokemonNames.map(p => {
-                  let clean = p.toLowerCase().replace(/[ .]/g, '-').replace(/'/g, '').replace('é','e');
-                  if(clean.includes('urshifu')) clean = 'urshifu-single-strike';
-                  return `<img class="trio-sprite" src="https://img.pokemondb.net/sprites/home/normal/${clean}.png" title="${p}" onerror="this.style.display='none'">`;
-              }).join('');
-              body.innerHTML = `<div class="trio-grid">${spriteHtml}</div><div class="lc-note">${noteVal}</div>`;
-          } else {
-              body.innerHTML = `<div class="lc-note">${noteVal}</div>`;
+          let extra = '';
+          if (currentType === 'trio') {
+              const names = String(noteVal).split(',').map(x => x.trim()).filter(x => x.length > 0);
+              const sprites = names.map(p =>
+                  `<img class="li-sprite" src="https://img.pokemondb.net/sprites/home/normal/${trioSpriteSlug(p)}.png" title="${escapeHtml(p)}" alt="${escapeHtml(p)}" onerror="this.style.display='none'">`
+              ).join('');
+              if (sprites) extra = `<div class="li-sprites">${sprites}</div>`;
           }
 
-          card.appendChild(header);
-          card.appendChild(body);
-          container.appendChild(card);
+          const titleHtml = String(textVal).trim()
+              ? `<div class="li-title">${textVal}</div>`
+              : `<div class="li-title is-empty">Untitled</div>`;
+          const noteHtml = String(noteVal).trim() ? `<div class="li-note">${noteVal}</div>` : '';
+
+          row.innerHTML = `
+              <i class="fas fa-grip-vertical li-grip" aria-hidden="true"></i>
+              <div class="li-text">${titleHtml}${extra}${noteHtml}</div>
+              <div class="pc-actions">
+                  <button class="pc-icon-btn" title="Move up" ${index === 0 ? 'disabled' : ''} onclick="moveListItem(${index}, -1)"><i class="fas fa-arrow-up"></i></button>
+                  <button class="pc-icon-btn" title="Move down" ${index === last ? 'disabled' : ''} onclick="moveListItem(${index}, 1)"><i class="fas fa-arrow-down"></i></button>
+                  <button class="pc-icon-btn" title="Edit" onclick="openEditModal('${item.key}')"><i class="fas fa-pen"></i></button>
+                  <button class="pc-icon-btn" title="Move to another folder" onclick="openItemMoveModal('${item.key}')"><i class="fas fa-share"></i></button>
+              </div>
+          `;
+
+          shell.appendChild(row);
       });
+
+      container.appendChild(shell);
   }
+
+  // Arrow-button reorder: same save path as drag (writes the list back in its new order)
+  window.moveListItem = function(index, dir) {
+      const to = index + dir;
+      if (to < 0 || to >= currentItems.length) return;
+      const arr = currentItems.map(i => i.val);
+      const [moved] = arr.splice(index, 1);
+      arr.splice(to, 0, moved);
+      db.ref(currentLibPath).set(arr);
+  };
 
   // --- DRAG AND DROP LOGIC (SHIFT STYLE) ---
   let dragSrcEl = null;
@@ -1656,9 +1672,9 @@ window.toggleFixedPairLock = function(key) {
       // Ignore if entering self or children
       if (this === dragSrcEl) return;
       
-      const container = document.getElementById('lib-item-list');
-      // Convert NodeList to Array to find indices
-      const cards = [...container.querySelectorAll('.lib-card')];
+      const container = dragSrcEl ? dragSrcEl.parentNode : null;
+      if (!container || this.parentNode !== container) return;
+      const cards = [...container.querySelectorAll('.li-row')];
       const srcIndex = cards.indexOf(dragSrcEl);
       const targetIndex = cards.indexOf(this);
 
@@ -1671,16 +1687,16 @@ window.toggleFixedPairLock = function(key) {
           container.insertBefore(dragSrcEl, this);
       }
       
-      this.style.borderColor = 'var(--accent)';
+      this.classList.add('drop-target');
   }
 
   function dragLeave(e) {
-      this.style.borderColor = 'rgba(255,255,255,0.1)';
+      this.classList.remove('drop-target');
   }
 
   function drop(e) {
       if (e.stopPropagation) e.stopPropagation();
-      this.style.borderColor = 'rgba(255,255,255,0.1)';
+      this.classList.remove('drop-target');
       
       // REBUILD DATA FROM NEW VISUAL ORDER
       saveReorderedList();
@@ -1690,12 +1706,12 @@ window.toggleFixedPairLock = function(key) {
   function dragEnd(e) {
       this.classList.remove('dragging');
       // Ensure border reset on all cards
-      document.querySelectorAll('.lib-card').forEach(c => c.style.borderColor = 'rgba(255,255,255,0.1)');
+      document.querySelectorAll('.li-row').forEach(c => c.classList.remove('drop-target'));
   }
 
   function saveReorderedList() {
       const container = document.getElementById('lib-item-list');
-      const newOrderCards = container.querySelectorAll('.lib-card');
+      const newOrderCards = container.querySelectorAll('.li-row');
       
       // Map the visual order back to the data objects
       let newArr = [];

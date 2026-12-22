@@ -7,172 +7,163 @@ window.returningSide = null;
 window.returningId = null;
 
 // --- 1. INITIALIZATION & RENDERING ---
-window.initSlots = function(id) { 
-    var h = ''; 
+window.initSlots = function(id) {
+    var h = '';
     let side = id.includes('alb') ? 'alb' : 'biu';
-    for(var i=0; i<6; i++) h += `<div class="slot" data-idx="${i}" data-side="${side}" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="drop(event)"></div>`; 
-    document.getElementById(id).innerHTML = h; 
-};
-
-// Read what's currently in a slot (null if empty)
-window.readSlotData = function(slotEl) {
-    if (!slotEl) return null;
-    var img = slotEl.querySelector('img');
-    var txt = slotEl.querySelector('.slot-txt');
-    if (!img || !txt || !txt.dataset.id) return null;
-    return { img: img.src, name: txt.textContent, id: txt.dataset.id };
-};
-
-// Fill (or empty) a slot. One place for the markup so render, drop and swap all match.
-window.fillSlot = function(slotEl, data) {
-    if (!slotEl) return;
-    if (data) {
-        slotEl.innerHTML = `<img src="${data.img}" alt="${data.name}" data-name="${data.name}" onerror="this.onerror=null; this.src='https://play.pokemonshowdown.com/sprites/gen5/${data.id}.png'"><div class="slot-txt" data-id="${data.id}">${data.name}</div>`;
-        slotEl.classList.add('filled');
-        slotEl.draggable = true;
-        // Read id/index at drag time, so it's never stale after a swap
-        slotEl.ondragstart = function(e) {
-            var t = this.querySelector('.slot-txt');
-            slotDragStart(e, t ? t.dataset.id : null, parseInt(this.dataset.idx, 10));
-        };
-        slotEl.ondragend = slotDragEnd;
-    } else {
-        slotEl.innerHTML = "";
-        slotEl.classList.remove('filled');
-        slotEl.draggable = false;
-        slotEl.ondragstart = null;
-        slotEl.ondragend = null;
+    for (var i = 0; i < 6; i++) {
+        h += `<div class="slot" data-idx="${i}" data-side="${side}"
+                ondragstart="slotDragStart(event)" ondragend="slotDragEnd(event)"
+                ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="drop(event)"></div>`;
     }
+    document.getElementById(id).innerHTML = h;
+};
+
+// Put a Pokémon into a slot (or empty it when p is null)
+window.fillSlot = function(el, p) {
+    if (!el) return;
+    if (p) {
+        el.innerHTML = `<img src="${p.img}" onerror="this.src='https://play.pokemonshowdown.com/sprites/gen5/${p.id}.png'"><div class="slot-txt" data-id="${p.id}">${p.name}</div>`;
+        el.classList.add('filled');
+        el.draggable = true;
+    } else {
+        el.innerHTML = '';
+        el.classList.remove('filled');
+        el.draggable = false;
+    }
+};
+
+// Read the Pokémon currently in a slot (null if empty)
+window.readSlot = function(el) {
+    if (!el) return null;
+    var img = el.querySelector('img');
+    var txt = el.querySelector('.slot-txt');
+    return (img && txt) ? { img: img.src, name: txt.innerText || txt.textContent, id: txt.dataset.id } : null;
 };
 
 window.renderColumn = function(side, data) {
-    if(!data) data = [null,null,null,null,null,null]; 
-    
-    var container = document.getElementById('slots-'+side);
-    if(!container) return; 
-    
+    if (!data) data = [null, null, null, null, null, null];
+
+    var container = document.getElementById('slots-' + side);
+    if (!container) return;
+
     var kids = container.getElementsByClassName('slot');
-    for(var i=0; i<kids.length; i++) {
-        if(data[i]) {
-            // Compare by the hidden .slot-txt (id + name). The slot's innerText includes the
-            // uppercase overlay label, so it never matched and every slot re-rendered on every update.
-            var txt = kids[i].querySelector('.slot-txt');
-            var same = kids[i].classList.contains('filled') && txt &&
-                       txt.dataset.id === String(data[i].id) && txt.textContent === data[i].name;
-            if(!same) window.fillSlot(kids[i], data[i]);
-        } else {
-            if(kids[i].classList.contains('filled')) window.fillSlot(kids[i], null);
+    for (var i = 0; i < kids.length; i++) {
+        var current = window.readSlot(kids[i]);
+        var incoming = data[i] || null;
+        if (incoming) {
+            if (!current || current.id !== incoming.id) window.fillSlot(kids[i], incoming);
+        } else if (current) {
+            window.fillSlot(kids[i], null);
         }
     }
-    if(window.isCollapsed) generateMiniIcons(side);
+    if (window.isCollapsed) generateMiniIcons(side);
 };
 
 // --- 2. DRAG & DROP LOGIC ---
-window.allowDrop = function(ev) { ev.preventDefault(); ev.currentTarget.classList.add('drag-over'); ev.dataTransfer.dropEffect = (window.returningId && !window.GEN_DRAG_PAYLOAD) ? "move" : "copy"; };
-window.leaveDrop = function(ev) { ev.currentTarget.classList.remove('drag-over'); };
-
-window.drop = function(ev) { 
-    ev.preventDefault(); 
-    ev.currentTarget.classList.remove('drag-over'); 
-
-    // Slot -> slot: swap (works inside a column and across ALB/BIU)
-    if (window.returningId && !window.GEN_DRAG_PAYLOAD) {
-        window.swapSlots(window.returningElement, ev.currentTarget);
-        clearReturnState();
-        return;
-    }
-
-    var data = window.GEN_DRAG_PAYLOAD;
-    if(!data) { try { data = JSON.parse(ev.dataTransfer.getData("text/plain")); } catch(e){} }
-    if(data) { 
-        // If the slot already had a different mon, free it in the generator
-        var prev = window.readSlotData(ev.currentTarget);
-        if (prev && String(prev.id) !== String(data.id)) {
-            let genFrame = document.getElementById('frame-gen');
-            if (genFrame && genFrame.contentWindow) genFrame.contentWindow.postMessage({ type: 'freePokemon', id: prev.id }, '*');
-        }
-
-        window.fillSlot(ev.currentTarget, data);
-        
-        var parentId = ev.currentTarget.parentElement.id;
-var side = parentId.split('-')[1]; 
-saveColumnState(side);
-
-if (typeof window.emitUiSfx === 'function') {
-    window.emitUiSfx('column_drop');
-}
-
-let frame = document.getElementById('frame-gen');
-if(frame && frame.contentWindow) frame.contentWindow.postMessage({ type: 'markUsed', id: data.id }, '*');
-        
-        window.GEN_DRAG_PAYLOAD = null;
-        
-        if(window.isCollapsed) generateMiniIcons(side);
-    } 
-};
-
-window.swapSlots = function(srcEl, targetEl) {
-    if (!srcEl || !targetEl || srcEl === targetEl) return;
-
-    var a = window.readSlotData(srcEl);
-    var b = window.readSlotData(targetEl);
-
-    window.fillSlot(targetEl, a);
-    window.fillSlot(srcEl, b);
-
-    var sides = [srcEl.dataset.side, targetEl.dataset.side].filter((s, i, arr) => s && arr.indexOf(s) === i);
-    sides.forEach(function(s) {
-        saveColumnState(s);
-        if (window.isCollapsed) generateMiniIcons(s);
-    });
-
-    if (typeof window.emitUiSfx === 'function') window.emitUiSfx('column_drop');
-};
-
-function clearReturnState() {
+window.clearReturnState = function() {
     window.returningId = null;
     window.returningIndex = -1;
     window.returningSide = null;
     window.returningElement = null;
-}
+    document.querySelectorAll('.slot.dragging').forEach(s => s.classList.remove('dragging'));
+};
 
-window._slotDragToken = 0;
+window.slotDragStart = function(e) {
+    var el = e.currentTarget;
+    var p = window.readSlot(el);
+    if (!p) { e.preventDefault(); return; }
 
-// Cancelled drags used to leave returningId set, so a later GENERATOR_DROP could delete an old slot.
-// Clear on dragend, but slightly delayed: the generator's drop message arrives async from the iframe.
-function slotDragEnd() {
-    var token = window._slotDragToken;
-    setTimeout(function() {
-        if (window._slotDragToken === token) clearReturnState();
-    }, 400);
-}
-
-function slotDragStart(e, id, idx) {
-    e.dataTransfer.setData("text/return", id);
-    e.dataTransfer.effectAllowed = "move";
-    
-    let el = e.target;
-    if (!el.classList.contains('slot')) {
-        el = el.closest('.slot');
-    }
-    
-    window._slotDragToken++;
-    window.GEN_DRAG_PAYLOAD = null; // a cancelled generator drag must not leak into this one
-    window.returningId = id; 
-    window.returningIndex = parseInt(idx, 10);
+    window.GEN_DRAG_PAYLOAD = null; // this is a column move, not a generator drop
+    window.returningId = p.id;
+    window.returningIndex = parseInt(el.dataset.idx, 10);
+    window.returningSide = el.dataset.side;
     window.returningElement = el;
-    
-    if(el && el.dataset.side) {
-        window.returningSide = el.dataset.side;
-    } else {
-        let p = el.parentElement;
-        if(p.id.includes('alb')) window.returningSide = 'alb';
-        else window.returningSide = 'biu';
+
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/return', p.id);
+    el.classList.add('dragging');
+};
+
+window.slotDragEnd = function() {
+    // Short delay so a drop on the generator (sent via postMessage) is handled first
+    setTimeout(window.clearReturnState, 150);
+};
+
+window.allowDrop = function(ev) {
+    ev.preventDefault();
+    ev.currentTarget.classList.add('drag-over');
+    ev.dataTransfer.dropEffect = window.returningElement ? 'move' : 'copy';
+};
+
+window.leaveDrop = function(ev) { ev.currentTarget.classList.remove('drag-over'); };
+
+window.drop = function(ev) {
+    ev.preventDefault();
+    var target = ev.currentTarget;
+    target.classList.remove('drag-over');
+
+    // A) Moving a Pokémon that's already in a column (same or other column)
+    if (window.returningElement) {
+        window.moveSlot(window.returningElement, target);
+        window.clearReturnState();
+        return;
     }
-}
+
+    // B) New Pokémon dragged in from the generator
+    var data = window.GEN_DRAG_PAYLOAD;
+    if (!data) { try { data = JSON.parse(ev.dataTransfer.getData('text/plain')); } catch (e) {} }
+    if (!data || !data.id) return;
+
+    window.syncLock = true;
+    var side = target.dataset.side;
+    var replaced = window.readSlot(target);
+
+    window.fillSlot(target, data);
+    saveColumnState(side);
+
+    var frame = document.getElementById('frame-gen');
+    if (frame && frame.contentWindow) {
+        // If we dropped on top of another Pokémon, give that one back to the generator
+        if (replaced && replaced.id !== data.id) {
+            frame.contentWindow.postMessage({ type: 'freePokemon', id: replaced.id }, '*');
+        }
+        frame.contentWindow.postMessage({ type: 'markUsed', id: data.id }, '*');
+    }
+
+    if (typeof window.emitUiSfx === 'function') window.emitUiSfx('column_drop');
+
+    window.GEN_DRAG_PAYLOAD = null;
+    setTimeout(() => window.syncLock = false, 1000);
+    if (window.isCollapsed) generateMiniIcons(side);
+};
+
+// Move a Pokémon between slots. Empty target = move, filled target = swap.
+window.moveSlot = function(fromEl, toEl) {
+    if (!fromEl || !toEl || fromEl === toEl) return;
+
+    var moving = window.readSlot(fromEl);
+    if (!moving) return;
+    var other = window.readSlot(toEl);
+
+    window.syncLock = true;
+    window.fillSlot(toEl, moving);
+    window.fillSlot(fromEl, other);
+
+    // Save both columns in ONE write so the other user never sees a half-finished move
+    var sides = [fromEl.dataset.side, toEl.dataset.side].filter((s, i, a) => a.indexOf(s) === i);
+    var update = {};
+    sides.forEach(s => {
+        update['slots' + (s === 'alb' ? 'Alb' : 'Biu')] = window.getColumnState(s);
+        if (window.isCollapsed) generateMiniIcons(s);
+    });
+    window.db.ref('dashboard').update(update);
+
+    if (typeof window.emitUiSfx === 'function') window.emitUiSfx('column_drop');
+    setTimeout(() => window.syncLock = false, 1000);
+};
 
 // --- 3. RETURN TO GENERATOR LOGIC ---
-window.allowReturnDrop = function(ev) { if(window.returningId) ev.preventDefault(); };
+window.allowReturnDrop = function(ev) { if (window.returningId) ev.preventDefault(); };
 window.returnDrop = function(ev) { ev.preventDefault(); handleReturnLogic(); };
 
 window.handleReturnLogic = function() {
@@ -186,25 +177,24 @@ window.handleReturnLogic = function() {
             window.emitUiSfx('column_remove');
         }
 
+        window.fillSlot(window.returningElement, null);
         let dbKey = (window.returningSide === 'alb') ? 'slotsAlb' : 'slotsBiu';
         window.db.ref('dashboard/' + dbKey + '/' + window.returningIndex).set(null);
-
-        clearReturnState();
+        if (window.isCollapsed) generateMiniIcons(window.returningSide);
     }
+    window.clearReturnState();
 };
 
 // --- 4. STATE MANAGEMENT ---
-window.saveColumnState = function(side) {
+window.getColumnState = function(side) {
     var slots = [];
-    var container = document.getElementById('slots-'+side);
-    var kids = container.getElementsByClassName('slot');
-    for(var i=0; i<kids.length; i++) {
-        var img = kids[i].querySelector('img');
-        var txt = kids[i].querySelector('.slot-txt');
-        if(img && txt) slots.push({ img: img.src, name: txt.innerText, id: txt.dataset.id });
-        else slots.push(null);
-    }
-    window.db.ref('dashboard/slots' + (side==='alb'?'Alb':'Biu')).set(slots);
+    var kids = document.getElementById('slots-' + side).getElementsByClassName('slot');
+    for (var i = 0; i < kids.length; i++) slots.push(window.readSlot(kids[i]));
+    return slots;
+};
+
+window.saveColumnState = function(side) {
+    window.db.ref('dashboard/slots' + (side === 'alb' ? 'Alb' : 'Biu')).set(window.getColumnState(side));
 };
 
 window.clearCol = function(p) {
