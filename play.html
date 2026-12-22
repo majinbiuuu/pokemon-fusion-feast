@@ -886,7 +886,7 @@ body::after {
 
   .rec-points-input {
       display: none;
-      width: 60px;
+      width: 160px;
       background: #000;
       border: 1px solid var(--theme-green);
       color: #fff;
@@ -929,6 +929,24 @@ body::after {
     text-align: center; font-size: 0.75rem; width: 100%; box-sizing: border-box; 
   }
   .g-input:focus { border-color: var(--theme-green); outline: none; }
+
+  /* --- RECORD: replay links + status --- */
+  .g-link-wrap { position: relative; }
+  .g-input.has-link { padding-right: 22px; }
+  .g-open-link {
+      display: none; position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+      color: #666; text-decoration: none; font-size: 0.8rem; font-weight: 900;
+  }
+  .g-open-link:hover { color: var(--theme-green); }
+  .g-input.has-link + .g-open-link { display: block; }
+
+  .g-replay {
+      font-size: 0.65rem; color: #666; min-height: 14px; line-height: 14px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .g-replay.ok { color: var(--theme-green); }
+  .g-replay.warn { color: #ffb020; }
+  .g-replay.err { color: #ff4444; }
 
   .save-btn { 
     height: 40px; background: #222; color: #fff; border: 1px solid #444; font-weight: 900; 
@@ -1059,7 +1077,7 @@ body::after {
     <div class="rec-header-row">
         <div style="display:flex; align-items:center;">
             <div class="rec-toggle" id="tog-mode" onclick="safeCall('setRecMode')">Regular</div>
-            <input id="chal-points-input" class="rec-points-input" placeholder="Pts" oninput="safeCall('setChalPoints', this.value)">
+            <input id="chal-points-input" class="rec-points-input" placeholder="Points" oninput="safeCall('setChalPoints', this.value)">
         </div>
         <div id="reg-mode-display" class="rec-info-display"></div>
         <div class="rec-toggle" id="tog-fmt" onclick="safeCall('setRecFormat')">BO3</div>
@@ -1077,7 +1095,12 @@ body::after {
                  </div>
                  <div class="g-head">G${i+1}</div>
                  <div class="g-dot anim-click" id="dot-${i}" onclick="safeCall('togDot', ${i})"></div>
-                 <input class="g-input" id="lnk-${i}" placeholder="Link" onchange="safeCall('broadcastRec')">
+                 <div class="g-link-wrap">
+                     <input class="g-input" id="lnk-${i}" placeholder="Paste replay link"
+                            oninput="safeCall('onLinkInput', ${i})" onblur="safeCall('commitLink', ${i})">
+                     <a class="g-open-link" id="open-${i}" href="#" target="_blank" rel="noopener" title="Open replay">↗</a>
+                 </div>
+                 <div class="g-replay" id="rep-${i}"></div>
              </div>`);
           }
         </script>
@@ -2176,16 +2199,20 @@ if (!genSfxReady) {
 
     db.ref('record').on('value', snap => {
         const r = snap.val() || {};
-        window.recState = r; 
+        window.recState = r;
         updateToggleUI(r.settings || {});
         renderDots(r.dots || {});
         const links = r.links || {};
-        const details = r.details || {}; 
+        const details = r.details || {};
+        const replays = r.replays || {};
+        const dots = r.dots || {};
 
         for(let i=0; i<5; i++) {
             let l = document.getElementById('lnk-'+i);
             if(l && document.activeElement !== l) l.value = links[i] || '';
-            
+            updateLinkUI(i, links[i] || '');
+            renderReplayStatus(i, replays[i], dots[i] || '', links[i] || '');
+
             if(r.settings && r.settings.mode === 'Challenge') {
                 let mSel = document.getElementById('sel-m-'+i);
                 let sSel = document.getElementById('sel-s-'+i);
@@ -2193,7 +2220,7 @@ if (!genSfxReady) {
                 if(sSel && document.activeElement !== sSel) sSel.value = (details[i] && details[i].side) ? details[i].side : "";
             }
         }
-        calculateWinner(r.dots || {}, r.settings ? r.settings.format : 'BO3');
+        calculateWinner(dots, r.settings ? r.settings.format : 'BO3');
     });
     
     function renderDots(dots) {
@@ -3163,11 +3190,9 @@ window.toggleX3 = function() {
         let curr = window.recState?.settings?.mode || 'Regular';
         let next = curr === 'Regular' ? 'Challenge' : 'Regular';
         let updates = { 'record/settings/mode': next };
-        if(next === 'Challenge') {
-            updates['dashboard/sp'] = '4';
-            updates['dashboard/points'] = "";
-            updates['dashboard/pointsNote'] = "Challenge Mode";
-        }
+        // No auto-fill anymore: SP and Points are left exactly as they are.
+        if (next === 'Challenge') updates['dashboard/pointsNote'] = "Challenge Mode";
+        else if (window.dashState?.pointsNote === "Challenge Mode") updates['dashboard/pointsNote'] = "";
         db.ref().update(updates);
     };
 
@@ -3177,31 +3202,32 @@ window.toggleX3 = function() {
         db.ref('record/settings/format').set(next);
     };
 
-    window.setChalPoints = function(val) { 
+    window.setChalPoints = function(val) {
         db.ref().update({
             'dashboard/points': val,
             'dashboard/pointsNote': "Challenge Mode"
-        }); 
+        });
     };
 
     function updateToggleUI(settings) {
         let mode = settings.mode || 'Regular';
         let fmt = settings.format || 'BO3';
+        const isChal = mode === 'Challenge';
         if(document.getElementById('tog-mode')) {
             document.getElementById('tog-mode').innerText = mode;
-            document.getElementById('tog-mode').classList.toggle('active', mode === 'Challenge');
+            document.getElementById('tog-mode').classList.toggle('active', isChal);
         }
         if(document.getElementById('tog-fmt')) {
             document.getElementById('tog-fmt').innerText = fmt;
             document.getElementById('tog-fmt').classList.toggle('active', fmt === 'BO5');
         }
-        document.getElementById('chal-points-input').style.display = (mode === 'Challenge') ? 'block' : 'none';
-        document.getElementById('reg-mode-display').style.display = (mode === 'Regular') ? 'block' : 'none';
+        document.getElementById('chal-points-input').style.display = isChal ? 'block' : 'none';
+        document.getElementById('reg-mode-display').style.display = isChal ? 'none' : 'block';
         for(let i=0; i<5; i++) {
             let col = document.getElementById('col-'+i);
             if(col) col.classList.toggle('disabled', fmt === 'BO3' && i >= 3);
             let chalDiv = document.getElementById('top-chal-'+i);
-            if(chalDiv) chalDiv.style.display = (mode === 'Challenge') ? 'block' : 'none';
+            if(chalDiv) chalDiv.style.display = isChal ? 'block' : 'none';
         }
     }
 
@@ -3278,6 +3304,10 @@ window.toggleX3 = function() {
     }
 
     db.ref(`record/dots/${i}`).set(nextVal);
+
+    // If this game has a replay, remember which Showdown account belongs to which player
+    const rep = window.recState?.replays?.[i];
+    if (nextVal && rep && !rep.error && rep.winner) learnAliases(rep, nextVal);
 };
 
     function calculateWinner(dots, format) {
@@ -3318,12 +3348,325 @@ window.toggleX3 = function() {
     }
 }
 
-    window.broadcastRec = function() {
-        for(let i=0; i<5; i++) {
-            let l = document.getElementById('lnk-'+i);
-            if(l) db.ref(`record/links/${i}`).set(l.value);
+    /* ===================== REPLAY LINKS + REPLAY STATS ===================== */
+    const _linkTimers = {};
+    const _replayLoading = {};
+    window.replayAliases = window.replayAliases || {};
+
+    db.ref('replayAliases').on('value', snap => {
+        window.replayAliases = snap.val() || {};
+        const r = window.recState || {};
+        for (let i = 0; i < 5; i++) {
+            renderReplayStatus(i, (r.replays || {})[i], (r.dots || {})[i] || '', (r.links || {})[i] || '');
         }
+    });
+
+    function toShowdownId(s) {
+        return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    }
+
+    // Accepts replay links, battle-room links, links with ?p2 / .json / .log, or links without https://
+    function normalizeReplayLink(raw) {
+        const txt = String(raw || '').trim();
+        if (!txt) return { url: '', id: null };
+        const m = txt.match(/(?:replay\.pokemonshowdown\.com\/|battle-)([a-z0-9-]+?-\d+(?:-[a-z0-9]+pw)?)(?![a-z0-9])/i);
+        if (m) {
+            const id = m[1].toLowerCase();
+            return { url: `https://replay.pokemonshowdown.com/${id}`, id };
+        }
+        return { url: txt, id: null }; // not a Showdown replay, keep as typed
+    }
+
+    window.onLinkInput = function(i) {
+        clearTimeout(_linkTimers[i]);
+        _linkTimers[i] = setTimeout(() => window.commitLink(i), 700);
     };
+
+    window.commitLink = function(i) {
+        clearTimeout(_linkTimers[i]);
+        const input = document.getElementById('lnk-' + i);
+        if (!input) return;
+
+        const { url, id } = normalizeReplayLink(input.value);
+        const saved = (window.recState?.links || {})[i] || '';
+        const savedReplay = (window.recState?.replays || {})[i];
+
+        if (input.value !== url) input.value = url;
+        updateLinkUI(i, url);
+
+        if (url !== saved) db.ref(`record/links/${i}`).set(url || null);
+
+        if (!id) {
+            if (savedReplay) db.ref(`record/replays/${i}`).set(null);
+            return;
+        }
+        if (savedReplay && savedReplay.id === id && !savedReplay.error) return; // already read
+        if (_replayLoading[i] === id) return;                                   // already reading
+        fetchReplay(i, id);
+    };
+
+    // Kept so any old onchange="broadcastRec()" still works
+    window.broadcastRec = function() {
+        for (let i = 0; i < 5; i++) window.commitLink(i);
+    };
+
+    async function fetchReplay(i, id) {
+        _replayLoading[i] = id;
+        setReplayStatus(i, 'Reading replay…', '');
+        try {
+            const res = await fetch(`https://replay.pokemonshowdown.com/${id}.json`);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const json = await res.json();
+            if (_replayLoading[i] !== id) return; // link was changed while loading
+
+            const summary = parseShowdownReplay(json);
+            summary.id = id;
+            summary.url = `https://replay.pokemonshowdown.com/${id}`;
+            delete _replayLoading[i];
+            await db.ref(`record/replays/${i}`).set(summary);
+            autoFillDotFromReplay(i, summary);
+        } catch (err) {
+            console.warn('Replay read failed:', err);
+            if (_replayLoading[i] === id) {
+                delete _replayLoading[i];
+                db.ref(`record/replays/${i}`).set({ id, error: true });
+            }
+        }
+    }
+
+    // Which dot (A/B) a Showdown username belongs to
+    function roleForShowdownName(name) {
+        const id = toShowdownId(name);
+        if (!id) return '';
+        if (id === toShowdownId(window.p1Name)) return 'A';
+        if (id === toShowdownId(window.p2Name)) return 'B';
+        return (window.replayAliases || {})[id] || '';
+    }
+
+    // Remember which Showdown account is which player, so future replays fill the dot automatically
+    function learnAliases(summary, winnerDot) {
+        if (!summary || !summary.winner || !summary.loser || !winnerDot) return;
+        const w = toShowdownId(summary.winner);
+        const l = toShowdownId(summary.loser);
+        if (!w || !l || w === l) return;
+        db.ref('replayAliases').update({ [w]: winnerDot, [l]: winnerDot === 'A' ? 'B' : 'A' });
+    }
+
+    function autoFillDotFromReplay(i, summary) {
+        if (!summary || !summary.winner) return;
+        const role = roleForShowdownName(summary.winner);
+        const cur = window.recState?.dots?.[i] || '';
+        if (role && !cur) db.ref(`record/dots/${i}`).set(role);
+        else if (!role && cur) learnAliases(summary, cur);
+    }
+
+    function updateLinkUI(i, url) {
+        const input = document.getElementById('lnk-' + i);
+        const open = document.getElementById('open-' + i);
+        if (!input || !open) return;
+        const ok = /^https?:\/\//i.test(url || '');
+        input.classList.toggle('has-link', ok);
+        open.href = ok ? url : '#';
+    }
+
+    function setReplayStatus(i, text, cls) {
+        const el = document.getElementById('rep-' + i);
+        if (!el) return;
+        el.textContent = text;
+        el.title = text;
+        el.className = 'g-replay' + (cls ? ' ' + cls : '');
+    }
+
+    function renderReplayStatus(i, rep, dot, link) {
+        const loadingId = _replayLoading[i];
+        if (loadingId && (!rep || rep.id !== loadingId)) return setReplayStatus(i, 'Reading replay…', '');
+        if (!link) return setReplayStatus(i, '', '');
+        if (!normalizeReplayLink(link).id) return setReplayStatus(i, 'Link saved', '');
+        if (!rep) return setReplayStatus(i, '', '');
+        if (rep.error) return setReplayStatus(i, 'Couldn\'t read replay · link saved', 'err');
+
+        if (rep.tie) return setReplayStatus(i, `✓ Tie · T${rep.turns}`, 'ok');
+
+        const role = roleForShowdownName(rep.winner);
+        const who = role === 'A' ? window.p1Name : role === 'B' ? window.p2Name : (rep.winner || '?');
+
+        if (role && dot && role !== dot) return setReplayStatus(i, `⚠ Replay says ${who} won`, 'warn');
+
+        const extra = rep.forfeit ? 'FF' : (rep.winnerRemaining != null ? `${rep.winnerRemaining} left` : '');
+        setReplayStatus(i, `✓ ${who} · T${rep.turns}${extra ? ' · ' + extra : ''}`, 'ok');
+    }
+
+
+    // Turns a Showdown replay JSON into a compact stats summary (safe to store in Firebase)
+    function parseShowdownReplay(json) {
+        const log = String(json.log || '');
+        const players = { p1: '', p2: '' };
+        if (Array.isArray(json.players)) { players.p1 = json.players[0] || ''; players.p2 = json.players[1] || ''; }
+        if (json.p1) players.p1 = json.p1;
+        if (json.p2) players.p2 = json.p2;
+
+        const sides = {
+            p1: { team: [], leads: [], mons: {}, faints: 0, crits: 0, size: 0 },
+            p2: { team: [], leads: [], mons: {}, faints: 0, crits: 0, size: 0 }
+        };
+        const nickMap = {};   // "p1: Nickname" -> species
+        const hp = {};        // "p1: Nickname" -> last HP %
+        const lastHitBy = {}; // "p1: Nickname" -> attacker key (for KO credit)
+        let currentMove = null;
+        let turns = 0, winner = '', tie = false, forfeit = false;
+
+        const sideOf = ref => String(ref || '').slice(0, 2);
+        const key = ref => {
+            const parts = String(ref || '').split(': ');
+            return parts[0].slice(0, 2) + ': ' + parts.slice(1).join(': ');
+        };
+        const baseSpecies = details => String(details || '').split(',')[0].trim();
+        const parseHp = str => {
+            const s = String(str || '');
+            if (/fnt/.test(s)) return 0;
+            const m = s.match(/^(\d+)\/(\d+)/);
+            return m ? Math.round((+m[1] / +m[2]) * 100) : null;
+        };
+        const mon = (side, species) => {
+            const s = sides[side];
+            if (!s || !species) return null;
+            if (!s.mons[species]) {
+                s.mons[species] = { species, moves: [], kos: 0, fainted: false, damageDealt: 0, damageTaken: 0, switchIns: 0, tera: '', item: '' };
+            }
+            return s.mons[species];
+        };
+        const monByKey = k => (nickMap[k] ? mon(sideOf(k), nickMap[k]) : null);
+
+        for (const line of log.split('\n')) {
+            const p = line.split('|');
+            const tags = p.slice(4);
+            switch (p[1]) {
+                case 'player':
+                    if (sides[p[2]] && p[3] && !players[p[2]]) players[p[2]] = p[3];
+                    break;
+                case 'teamsize':
+                    if (sides[p[2]]) sides[p[2]].size = parseInt(p[3], 10) || 0;
+                    break;
+                case 'poke':
+                    if (sides[p[2]]) sides[p[2]].team.push(baseSpecies(p[3]));
+                    break;
+                case 'turn':
+                    turns = parseInt(p[2], 10) || turns;
+                    currentMove = null;
+                    break;
+                case 'switch': case 'drag': case 'replace': {
+                    const side = sideOf(p[2]);
+                    if (!sides[side]) break;
+                    const k = key(p[2]);
+                    const sp = baseSpecies(p[3]);
+                    nickMap[k] = sp;
+                    lastHitBy[k] = null;
+                    const m = mon(side, sp);
+                    if (p[1] !== 'replace') m.switchIns++;
+                    const h = parseHp(p[4]);
+                    if (h !== null) hp[k] = h;
+                    const team = sides[side].team;
+                    if (!team.includes(sp)) {
+                        const wild = team.indexOf(sp.split('-')[0] + '-*'); // e.g. Urshifu-* in team preview
+                        if (wild >= 0) team[wild] = sp; else team.push(sp);
+                    }
+                    if (turns === 0 && p[1] === 'switch') sides[side].leads.push(sp);
+                    break;
+                }
+                case 'move': {
+                    const k = key(p[2]);
+                    const m = monByKey(k);
+                    if (m && p[3] && !m.moves.includes(p[3])) m.moves.push(p[3]);
+                    currentMove = { user: k };
+                    break;
+                }
+                case '-damage': {
+                    const k = key(p[2]);
+                    const h = parseHp(p[3]);
+                    const prev = hp[k] ?? 100;
+                    const lost = h !== null ? Math.max(0, prev - h) : 0;
+                    if (h !== null) hp[k] = h;
+                    const tm = monByKey(k);
+                    if (tm) tm.damageTaken += lost;
+
+                    const indirect = tags.some(t => t.startsWith('[from]'));
+                    if (indirect) { lastHitBy[k] = null; break; }
+                    if (currentMove && currentMove.user !== k && sideOf(currentMove.user) !== sideOf(k)) {
+                        lastHitBy[k] = currentMove.user;
+                        const um = monByKey(currentMove.user);
+                        if (um) um.damageDealt += lost;
+                    }
+                    break;
+                }
+                case '-heal': case '-sethp': {
+                    const h = parseHp(p[3]);
+                    if (h !== null) hp[key(p[2])] = h;
+                    break;
+                }
+                case '-crit': {
+                    const other = sideOf(p[2]) === 'p1' ? 'p2' : 'p1';
+                    sides[other].crits++;
+                    break;
+                }
+                case 'faint': {
+                    const k = key(p[2]);
+                    const side = sideOf(p[2]);
+                    const tm = monByKey(k);
+                    if (tm) tm.fainted = true;
+                    if (sides[side]) sides[side].faints++;
+                    const killer = lastHitBy[k];
+                    const km = killer ? monByKey(killer) : null;
+                    if (km) km.kos++;
+                    lastHitBy[k] = null;
+                    break;
+                }
+                case '-terastallize': {
+                    const m = monByKey(key(p[2]));
+                    if (m) m.tera = p[3] || '';
+                    break;
+                }
+                case '-item': case '-enditem': {
+                    if (tags.some(t => /move: (Trick|Switcheroo)/.test(t))) break;
+                    const m = monByKey(key(p[2]));
+                    if (m && p[3] && !m.item) m.item = p[3];
+                    break;
+                }
+                case 'win': winner = p[2] || ''; break;
+                case 'tie': tie = true; break;
+                case '-message':
+                    if (/forfeited\.?$/i.test(p[2] || '')) forfeit = true;
+                    break;
+            }
+        }
+
+        const out = {
+            format: json.format || '',
+            uploadtime: json.uploadtime || null,
+            rating: json.rating || null,
+            turns, winner, tie, forfeit,
+            loser: '',
+            winnerSide: ''
+        };
+        if (winner) {
+            out.winnerSide = toShowdownId(winner) === toShowdownId(players.p1) ? 'p1' : 'p2';
+            out.loser = out.winnerSide === 'p1' ? players.p2 : players.p1;
+        }
+        ['p1', 'p2'].forEach(s => {
+            const sd = sides[s];
+            const size = sd.size || sd.team.length || Object.keys(sd.mons).length;
+            out[s] = {
+                name: players[s],
+                team: sd.team,
+                leads: sd.leads,
+                faints: sd.faints,
+                critsLanded: sd.crits,
+                remaining: Math.max(0, size - sd.faints),
+                mons: Object.values(sd.mons)
+            };
+        });
+        out.winnerRemaining = out.winnerSide ? out[out.winnerSide].remaining : null;
+        return out;
+    }
 
     function getWinnerColor(winnerName) {
         if (winnerName === window.p1Name) return getComputedStyle(document.documentElement).getPropertyValue('--p1-color').trim() || '#ff4444';
@@ -3385,20 +3728,23 @@ window.toggleX3 = function() {
 
     try {
         let settings = window.recState?.settings || { mode: 'Regular', format: 'BO3' };
+        const replays = window.recState?.replays || {};
 
         let payload = {
-    timestamp: firebase.database.ServerValue.TIMESTAMP,
-    winner,
-    winnerRole: getWinnerRoleByName(winner),
-    settings,
-    record: [],
-    links: []
-};
+            timestamp: firebase.database.ServerValue.TIMESTAMP,
+            winner,
+            winnerRole: getWinnerRoleByName(winner),
+            settings,
+            record: [],
+            links: [],
+            replays: {}
+        };
 
         if (settings.mode === 'Challenge') {
             const pts = window.dashState?.points;
+            const sp = window.dashState?.sp;
             payload.points = (pts === undefined || pts === null) ? "" : pts;
-            payload.sp = "4";
+            payload.sp = (sp === undefined || sp === null) ? "" : sp;
         } else {
             payload.dashSnapshot = window.dashState;
         }
@@ -3415,14 +3761,20 @@ window.toggleX3 = function() {
             if(settings.mode === 'Challenge') {
                 gameInfo.mode = document.getElementById('sel-m-'+i).value;
                 gameInfo.side = document.getElementById('sel-s-'+i).value;
-                gameInfo.sp = "4";
+                gameInfo.sp = payload.sp;
                 gameInfo.points = payload.points;
             }
 
             payload.record.push(gameInfo);
 
             if(lVal) payload.links.push(`G${i+1}: ${lVal}`);
+
+            // Replay stats are stored separately (G1..G5) so editing in History never wipes them
+            const rep = replays[i];
+            if (rep && !rep.error) payload.replays[`G${i+1}`] = rep;
         }
+        if (!Object.keys(payload.replays).length) delete payload.replays;
+
         emitPlaySfx('save');
 
         await db.ref('history').push(payload);
@@ -3434,7 +3786,7 @@ window.toggleX3 = function() {
         launchConfetti(document.getElementById('win-res'));
 
         setTimeout(() => {
-            db.ref('record').update({ dots:null, links:null, details:null });
+            db.ref('record').update({ dots:null, links:null, details:null, replays:null });
         }, 2600);
     } catch (err) {
         console.error(err);

@@ -35,7 +35,7 @@
   /* STAT CARDS */
   .stats-overview {
       display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
-      margin-bottom: 25px; animation: slideIn 0.4s ease-out;
+      margin-bottom: 25px;
   }
   .stat-card {
       background: var(--glass-bg); border: 1px solid var(--border-color); border-radius: 12px;
@@ -338,6 +338,79 @@
   box-shadow: 0 0 10px rgba(0,0,0,0.35);
 }
 
+  /* --- READY GATE: header buttons + cards appear together with the history list --- */
+  .stats-overview, .header-actions { visibility: hidden; }
+  body.hist-ready .stats-overview,
+  body.hist-ready .header-actions { visibility: visible; animation: slideIn 0.4s ease-out; }
+
+  /* --- STATS BUTTON + MODAL --- */
+  .btn-stats { border-color: var(--theme-green); color: var(--theme-green); }
+  .btn-stats:hover { background: var(--theme-green); color: #000; border-color: var(--theme-green); }
+
+  .stats-box { width: min(1200px, 94vw); max-height: 90vh; overflow-y: auto; box-sizing: border-box; padding: 25px 30px; }
+  .st-head { display: flex; justify-content: space-between; align-items: center; }
+  .st-close { background: none; border: none; color: #666; font-size: 1rem; cursor: pointer; }
+  .st-close:hover { color: #fff; }
+
+  .st-bar { display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap; }
+  .st-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .st-chip {
+      background: #0b0b0b; border: 1px solid #333; color: #aaa; border-radius: 20px; padding: 6px 14px;
+      font-size: 0.6rem; font-weight: 800; cursor: pointer; display: flex; gap: 6px; align-items: center; transition: 0.15s;
+  }
+  .st-chip:hover { color: #fff; border-color: #666; }
+  .st-chip.active { color: #000; background: var(--chip-color, var(--theme-green)); border-color: var(--chip-color, var(--theme-green)); }
+  .st-chip .st-count { opacity: 0.6; font-weight: 700; }
+  .st-chip .st-alias { font-size: 0.5rem; opacity: 0.8; }
+
+  .st-scope { display: flex; border: 1px solid #333; border-radius: 6px; overflow: hidden; }
+  .st-scope button {
+      background: #0b0b0b; border: none; color: #888; padding: 6px 12px; font-size: 0.55rem;
+      font-weight: 800; cursor: pointer; text-transform: uppercase;
+  }
+  .st-scope button.active { background: var(--theme-green); color: #000; }
+
+  .st-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .st-tile { background: rgba(255,255,255,0.03); border: 1px solid #222; border-radius: 8px; padding: 10px 14px; }
+  .st-tile-lbl { font-size: 0.5rem; color: #777; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
+  .st-tile-val { font-size: 0.95rem; font-weight: 900; color: #fff; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .st-tile-sub { font-size: 0.5rem; color: #666; }
+
+  .st-section { font-size: 0.65rem; font-weight: 900; color: var(--theme-green); text-transform: uppercase; letter-spacing: 1px; margin: 6px 0 8px; }
+  .st-mons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .st-mon {
+      background: rgba(255,255,255,0.03); border: 1px solid #222; border-radius: 10px; padding: 12px 14px;
+      display: flex; flex-direction: column; gap: 8px; position: relative;
+  }
+  .st-rank { position: absolute; top: 8px; right: 12px; font-size: 0.6rem; font-weight: 900; color: #444; }
+  .st-mon-top { display: flex; align-items: center; gap: 10px; }
+  .st-sprite { width: 56px; height: 56px; image-rendering: pixelated; flex-shrink: 0; }
+  .st-mon-name { font-size: 0.75rem; font-weight: 900; color: #fff; }
+  .st-mon-used { font-size: 0.5rem; color: #777; font-weight: 700; text-transform: uppercase; }
+  .st-tera { font-size: 0.5rem; color: var(--theme-green); font-weight: 800; }
+  .st-wr { height: 6px; background: #222; border-radius: 3px; overflow: hidden; }
+  .st-wr > div { height: 100%; background: var(--theme-green); }
+  .st-grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+  .st-mini-val { font-size: 0.65rem; font-weight: 900; color: #eee; }
+  .st-mini-lbl { font-size: 0.42rem; color: #666; font-weight: 800; text-transform: uppercase; }
+  .st-moves { font-size: 0.5rem; color: #888; line-height: 1.4; }
+
+  .st-tables { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+  .st-table { width: 100%; border-collapse: collapse; font-size: 0.55rem; }
+  .st-table th { text-align: left; color: #666; font-weight: 800; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid #222; }
+  .st-table td { padding: 6px 8px; border-bottom: 1px solid #1a1a1a; color: #ccc; }
+  .st-table .num { text-align: right; }
+
+  .st-empty { text-align: center; color: #555; font-weight: 800; padding: 40px 0; font-size: 0.8rem; }
+  .st-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid #222; padding-top: 12px; }
+  .st-foot-note { font-size: 0.5rem; color: #666; }
+
+  @media (max-width: 900px) {
+      .st-mons { grid-template-columns: repeat(2, 1fr); }
+      .st-tiles { grid-template-columns: repeat(2, 1fr); }
+      .st-tables { grid-template-columns: 1fr; }
+  }
+
 </style>
 </head>
 <body>
@@ -362,6 +435,10 @@
   </div>
 
   <div class="header-actions">
+    <button class="btn-secondary btn-stats" id="btn-stats" onclick="openStatsModal()">
+      <i class="fas fa-chart-bar"></i> Stats
+    </button>
+
     <button class="btn-secondary" id="btn-redeem" onclick="openRedeemModal()">
       <i class="fas fa-ticket-alt"></i> Redeem
     </button>
@@ -463,6 +540,28 @@
     </div>
   </div>
 
+  <!-- Stats Modal -->
+  <div class="modal-overlay" id="stats-modal" onclick="if(event.target === this) closeStatsModal()">
+    <div class="modal-box stats-box">
+      <div class="st-head">
+        <div class="modal-title" style="margin:0">Battle Stats</div>
+        <button class="st-close" onclick="closeStatsModal()" title="Close"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="st-bar">
+        <div class="st-chips" id="st-chips"></div>
+        <div class="st-scope">
+          <button id="st-scope-all" class="active" onclick="setStatsScope('all')">All Time</button>
+          <button id="st-scope-season" onclick="setStatsScope('season')">This Season</button>
+        </div>
+      </div>
+      <div id="st-body" style="display:flex; flex-direction:column; gap:12px;"></div>
+      <div class="st-foot">
+        <div class="st-foot-note" id="st-foot-note"></div>
+        <button class="btn-secondary" id="st-backfill" onclick="backfillReplays()"><i class="fas fa-sync-alt"></i> Read Old Links</button>
+      </div>
+    </div>
+  </div>
+
 <script>
   const firebaseConfig = { apiKey: "AIzaSyDz82Dp56EISYqk3hza3upJ2pAjsStgMKo", authDomain: "pokemon-masters-d153a.firebaseapp.com", databaseURL: "https://pokemon-masters-d153a-default-rtdb.firebaseio.com", projectId: "pokemon-masters-d153a", storageBucket: "pokemon-masters-d153a.firebasestorage.app", messagingSenderId: "67655442054", appId: "1:67655442054:web:705baa26ffda58b5d3fb07", measurementId: "G-LGW9RJZDP3" };
   if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
@@ -512,7 +611,12 @@
       cachedRawData = snap.val();
       updateStats(cachedRawData);
       renderAllMatches(cachedRawData);
+      document.body.classList.add('hist-ready');
+      if (isStatsOpen()) renderStats();
   });
+
+  // Fallback: never keep the header hidden if the database is slow or offline
+  setTimeout(() => document.body.classList.add('hist-ready'), 5000);
 
   function generateModalRows() {
       const c = document.getElementById('games-container');
@@ -673,7 +777,7 @@ function syncRedeemWhoOptions() {
       let mode = data.dashSnapshot ? data.dashSnapshot.mode : (data.mode || "Mixed");
       let side = data.dashSnapshot ? data.dashSnapshot.side : (data.side || "");
       let points = data.dashSnapshot ? data.dashSnapshot.points : (data.points || "-");
-      let sp = data.dashSnapshot ? data.dashSnapshot.sp : (data.sp || "4"); 
+      let sp = data.dashSnapshot ? data.dashSnapshot.sp : (data.sp || "-");
 
       // Challenge Badge (Right Side)
       let isChallenge = (data.settings && data.settings.mode === 'Challenge');
@@ -1061,6 +1165,451 @@ const payload = {
   function deleteSeparator(key) {
       if(confirm("Delete this entry?")) db.ref('history/' + key).remove();
   }
+
+  /* =====================================================================
+     BATTLE STATS (built from saved Showdown replay data)
+     ===================================================================== */
+  window.replayAliases = {};
+  let statsScope = 'all';
+  let statsPlayer = null;      // Showdown id of the selected player ('' = everyone)
+  let statsBackfillBusy = false;
+
+  db.ref('replayAliases').on('value', snap => {
+      window.replayAliases = snap.val() || {};
+      if (isStatsOpen()) renderStats();
+  });
+
+  function toShowdownId(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  function arr(x) { return Array.isArray(x) ? x.filter(v => v != null) : Object.values(x || {}); }
+  function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  }
+  function pct(a, b) { return b > 0 ? Math.round((a / b) * 100) : 0; }
+
+  function replayIdFromLink(link) {
+      const m = String(link || '').match(/(?:replay\.pokemonshowdown\.com\/|battle-)([a-z0-9-]+?-\d+(?:-[a-z0-9]+pw)?)(?![a-z0-9])/i);
+      return m ? m[1].toLowerCase() : null;
+  }
+
+  // Showdown sprite id: "Urshifu-Rapid-Strike" -> "urshifu-rapidstrike", "Mr. Mime" -> "mrmime"
+  const HYPHEN_NAMES = ['ho-oh','porygon-z','jangmo-o','hakamo-o','kommo-o','chi-yu','ting-lu','wo-chien','chien-pao','nidoran-f','nidoran-m'];
+  function spriteUrl(species) {
+      const low = String(species || '').toLowerCase();
+      let base = low, form = '';
+      const special = HYPHEN_NAMES.find(n => low === n || low.startsWith(n + '-'));
+      if (special) { base = special; form = low.slice(special.length + 1); }
+      else if (low.includes('-')) { base = low.slice(0, low.indexOf('-')); form = low.slice(low.indexOf('-') + 1); }
+      const id = toShowdownId(base) + (form ? '-' + toShowdownId(form) : '');
+      return `https://play.pokemonshowdown.com/sprites/gen5/${id}.png`;
+  }
+
+  function isStatsOpen() { return document.getElementById('stats-modal').style.display === 'flex'; }
+  function openStatsModal() { document.getElementById('stats-modal').style.display = 'flex'; renderStats(); }
+  function closeStatsModal() { document.getElementById('stats-modal').style.display = 'none'; }
+  function setStatsScope(s) {
+      statsScope = s;
+      document.getElementById('st-scope-all').classList.toggle('active', s === 'all');
+      document.getElementById('st-scope-season').classList.toggle('active', s === 'season');
+      renderStats();
+  }
+  function setStatsPlayer(id) { statsPlayer = id; renderStats(); }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && isStatsOpen()) closeStatsModal(); });
+
+  // Every saved game that has replay data, plus links that still need to be read
+  function collectReplayGames(scope) {
+      const raw = cachedRawData || {};
+      const entries = Object.entries(raw).sort((a, b) => (a[1]?.timestamp || 0) - (b[1]?.timestamp || 0));
+
+      let seasonStart = 0;
+      if (scope === 'season') {
+          entries.forEach(([, d]) => { if (d && d.separator && d.subtype === 'season') seasonStart = d.timestamp || 0; });
+      }
+
+      const games = [], missing = [];
+      let linkCount = 0;
+      entries.forEach(([key, m]) => {
+          if (!m || m.separator) return;
+          if ((m.timestamp || 0) < seasonStart) return;
+          const replays = m.replays || {};
+          const count = Math.max(5, getLinkGameCount(m.links));
+          for (let i = 0; i < count; i++) {
+              const rep = replays['G' + (i + 1)];
+              const link = getLinkForGame(m.links, i);
+              const id = replayIdFromLink(link);
+              if (id || rep) linkCount++;
+              if (rep && !rep.error) games.push({ key, rep });
+              else if (!rep && id) missing.push({ key, g: i + 1, id });
+          }
+      });
+      return { games, missing, linkCount };
+  }
+
+  function buildStats(games, playerId) {
+      const persp = [];
+      games.forEach(({ rep }) => {
+          ['p1', 'p2'].forEach(s => {
+              const side = rep[s];
+              if (!side || !side.name) return;
+              if (playerId && toShowdownId(side.name) !== playerId) return;
+              const opp = rep[s === 'p1' ? 'p2' : 'p1'] || {};
+              persp.push({ rep, side, opp, won: !rep.tie && rep.winnerSide === s });
+          });
+      });
+
+      const st = { games: persp.length, wins: 0, turns: 0, kos: 0, crits: 0, ffWins: 0, leftInWins: 0, dmg: 0 };
+      const mons = {}, leads = {}, faced = {};
+
+      persp.forEach(({ rep, side, opp, won }) => {
+          if (won) { st.wins++; st.leftInWins += side.remaining || 0; if (rep.forfeit) st.ffWins++; }
+          st.turns += rep.turns || 0;
+          st.crits += side.critsLanded || 0;
+
+          arr(side.mons).forEach(mn => {
+              const k = mn.species;
+              if (!k) return;
+              const o = mons[k] || (mons[k] = { species: k, used: 0, wins: 0, kos: 0, dmg: 0, faints: 0, tera: {}, moves: {} });
+              o.used++; if (won) o.wins++;
+              o.kos += mn.kos || 0; o.dmg += mn.damageDealt || 0; if (mn.fainted) o.faints++;
+              if (mn.tera) o.tera[mn.tera] = (o.tera[mn.tera] || 0) + 1;
+              arr(mn.moves).forEach(mv => { o.moves[mv] = (o.moves[mv] || 0) + 1; });
+              st.kos += mn.kos || 0; st.dmg += mn.damageDealt || 0;
+          });
+
+          const lead = arr(side.leads).join(' + ');
+          if (lead) { const l = leads[lead] || (leads[lead] = { name: lead, games: 0, wins: 0 }); l.games++; if (won) l.wins++; }
+
+          arr(opp.mons).forEach(mn => {
+              if (!mn.species) return;
+              const f = faced[mn.species] || (faced[mn.species] = { name: mn.species, games: 0, wins: 0 });
+              f.games++; if (won) f.wins++;
+          });
+      });
+
+      const topKey = obj => Object.entries(obj).sort((a, b) => b[1] - a[1]);
+      st.topMons = Object.values(mons)
+          .sort((a, b) => b.used - a.used || b.wins - a.wins || b.kos - a.kos)
+          .slice(0, 6)
+          .map(o => ({ ...o, tera: topKey(o.tera)[0]?.[0] || '', moves: topKey(o.moves).slice(0, 4).map(x => x[0]) }));
+      st.mvp = Object.values(mons).sort((a, b) => b.kos - a.kos)[0] || null;
+      st.leads = Object.values(leads).sort((a, b) => b.games - a.games || b.wins - a.wins).slice(0, 5);
+      st.faced = Object.values(faced).sort((a, b) => b.games - a.games).slice(0, 5);
+      return st;
+  }
+
+  function renderStats() {
+      const { games, missing, linkCount } = collectReplayGames(statsScope);
+
+      // Player chips from the Showdown names in the replays
+      const names = {};
+      games.forEach(({ rep }) => ['p1', 'p2'].forEach(s => {
+          const n = rep[s]?.name; if (!n) return;
+          const id = toShowdownId(n);
+          (names[id] || (names[id] = { id, name: n, games: 0 })).games++;
+      }));
+      const list = Object.values(names).sort((a, b) => b.games - a.games);
+      if (statsPlayer === null || (statsPlayer && !names[statsPlayer])) statsPlayer = list[0]?.id || '';
+
+      const chipColor = id => {
+          const role = window.replayAliases[id];
+          return role === 'A' ? 'var(--p1-color)' : role === 'B' ? 'var(--p2-color)' : 'var(--theme-green)';
+      };
+      const chipAlias = id => {
+          const role = window.replayAliases[id];
+          return role === 'A' ? window.p1Name : role === 'B' ? window.p2Name : '';
+      };
+      document.getElementById('st-chips').innerHTML = list.map(p => `
+          <button class="st-chip ${statsPlayer === p.id ? 'active' : ''}" style="--chip-color:${chipColor(p.id)}" onclick="setStatsPlayer('${p.id}')">
+              ${esc(p.name)}${chipAlias(p.id) ? `<span class="st-alias">(${esc(chipAlias(p.id))})</span>` : ''}
+              <span class="st-count">${p.games}</span>
+          </button>`).join('') + (list.length ? `
+          <button class="st-chip ${statsPlayer === '' ? 'active' : ''}" onclick="setStatsPlayer('')">Everyone</button>` : '');
+
+      // Footer
+      const note = document.getElementById('st-foot-note');
+      note.textContent = `${games.length} of ${linkCount} replay links have stats` + (missing.length ? ` · ${missing.length} not read yet` : '');
+      const bf = document.getElementById('st-backfill');
+      if (!statsBackfillBusy) bf.style.display = missing.length ? 'flex' : 'none';
+
+      const body = document.getElementById('st-body');
+      if (!games.length) {
+          body.innerHTML = `<div class="st-empty">No replay stats yet.<br><span style="font-size:0.55rem;color:#444">
+              Games saved from Play with a Showdown link get stats automatically${missing.length ? ', or press Read Old Links below' : ''}.</span></div>`;
+          return;
+      }
+
+      const st = buildStats(games, statsPlayer);
+      const avgTurns = st.games ? (st.turns / st.games).toFixed(1) : '0';
+      const avgLeft = st.wins ? (st.leftInWins / st.wins).toFixed(1) : '-';
+      const tile = (lbl, val, sub) => `<div class="st-tile"><div class="st-tile-lbl">${lbl}</div><div class="st-tile-val">${val}</div>${sub ? `<div class="st-tile-sub">${sub}</div>` : ''}</div>`;
+
+      const monCard = (m, i) => {
+          const wr = pct(m.wins, m.used);
+          return `
+          <div class="st-mon">
+              <div class="st-rank">#${i + 1}</div>
+              <div class="st-mon-top">
+                  <img class="st-sprite" src="${spriteUrl(m.species)}" alt="" onerror="this.style.visibility='hidden'">
+                  <div>
+                      <div class="st-mon-name">${esc(m.species)}</div>
+                      <div class="st-mon-used">Used ${m.used} · ${wr}% WR</div>
+                      ${m.tera ? `<div class="st-tera">Tera ${esc(m.tera)}</div>` : ''}
+                  </div>
+              </div>
+              <div class="st-wr"><div style="width:${wr}%"></div></div>
+              <div class="st-grid4">
+                  <div><div class="st-mini-val">${m.wins}-${m.used - m.wins}</div><div class="st-mini-lbl">W-L</div></div>
+                  <div><div class="st-mini-val">${m.kos}</div><div class="st-mini-lbl">KOs</div></div>
+                  <div><div class="st-mini-val">${Math.round(m.dmg / m.used)}%</div><div class="st-mini-lbl">Dmg/Game</div></div>
+                  <div><div class="st-mini-val">${pct(m.faints, m.used)}%</div><div class="st-mini-lbl">Fainted</div></div>
+              </div>
+              <div class="st-moves">${m.moves.length ? m.moves.map(esc).join(' · ') : 'No moves seen'}</div>
+          </div>`;
+      };
+
+      const rowTable = (title, head, rows) => `
+          <div>
+              <div class="st-section">${title}</div>
+              <table class="st-table">
+                  <thead><tr><th>${head}</th><th class="num">Games</th><th class="num">Win %</th></tr></thead>
+                  <tbody>${rows.length ? rows.map(r => `<tr><td>${esc(r.name)}</td><td class="num">${r.games}</td><td class="num">${pct(r.wins, r.games)}%</td></tr>`).join('')
+                      : `<tr><td colspan="3" style="color:#555">No data</td></tr>`}</tbody>
+              </table>
+          </div>`;
+
+      body.innerHTML = `
+          <div class="st-tiles">
+              ${tile('Games', st.games)}
+              ${tile('Win Rate', pct(st.wins, st.games) + '%', `${st.wins}W - ${st.games - st.wins}L`)}
+              ${tile('Avg Turns', avgTurns)}
+              ${tile('Total KOs', st.kos, `${(st.games ? st.kos / st.games : 0).toFixed(1)} per game`)}
+              ${tile('Crits Landed', st.crits)}
+              ${tile('Mons Left In Wins', avgLeft, 'average')}
+              ${tile('Forfeit Wins', st.ffWins)}
+              ${tile('MVP', st.mvp ? esc(st.mvp.species) : '-', st.mvp ? `${st.mvp.kos} KOs` : '')}
+          </div>
+
+          <div class="st-section">Top 6 Most Used</div>
+          <div class="st-mons">${st.topMons.map(monCard).join('')}</div>
+
+          <div class="st-tables">
+              ${rowTable('Best Leads', 'Lead', st.leads)}
+              ${rowTable('Most Faced', 'Opponent Pokémon', st.faced)}
+          </div>`;
+  }
+
+  // Reads replays for old matches that only have links, and saves the stats into each match
+  async function backfillReplays() {
+      if (statsBackfillBusy) return;
+      const { missing } = collectReplayGames('all');
+      if (!missing.length) return;
+
+      statsBackfillBusy = true;
+      const btn = document.getElementById('st-backfill');
+      btn.disabled = true;
+      let ok = 0, fail = 0, batch = {};
+
+      const flush = async () => {
+          if (Object.keys(batch).length) { await db.ref('history').update(batch); batch = {}; }
+      };
+
+      for (let n = 0; n < missing.length; n++) {
+          const { key, g, id } = missing[n];
+          btn.innerHTML = `<i class="fas fa-sync-alt fa-spin"></i> Reading ${n + 1}/${missing.length}`;
+          try {
+              const res = await fetch(`https://replay.pokemonshowdown.com/${id}.json`);
+              if (res.status === 404) { batch[`${key}/replays/G${g}`] = { id, error: true }; fail++; continue; }
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              const summary = parseShowdownReplay(await res.json());
+              summary.id = id;
+              summary.url = `https://replay.pokemonshowdown.com/${id}`;
+              batch[`${key}/replays/G${g}`] = summary;
+              ok++;
+          } catch (err) {
+              console.warn('Replay read failed:', id, err);
+              fail++;
+          }
+          if (Object.keys(batch).length >= 10) await flush();
+          await new Promise(r => setTimeout(r, 250)); // be polite to Showdown
+      }
+      await flush();
+
+      statsBackfillBusy = false;
+      btn.disabled = false;
+      btn.innerHTML = `<i class="fas fa-sync-alt"></i> Read Old Links`;
+      renderStats();
+      if (fail) alert(`Read ${ok} replay${ok === 1 ? '' : 's'}. ${fail} couldn't be read (deleted, private or not uploaded).`);
+  }
+
+    // Turns a Showdown replay JSON into a compact stats summary (safe to store in Firebase)
+    function parseShowdownReplay(json) {
+        const log = String(json.log || '');
+        const players = { p1: '', p2: '' };
+        if (Array.isArray(json.players)) { players.p1 = json.players[0] || ''; players.p2 = json.players[1] || ''; }
+        if (json.p1) players.p1 = json.p1;
+        if (json.p2) players.p2 = json.p2;
+
+        const sides = {
+            p1: { team: [], leads: [], mons: {}, faints: 0, crits: 0, size: 0 },
+            p2: { team: [], leads: [], mons: {}, faints: 0, crits: 0, size: 0 }
+        };
+        const nickMap = {};   // "p1: Nickname" -> species
+        const hp = {};        // "p1: Nickname" -> last HP %
+        const lastHitBy = {}; // "p1: Nickname" -> attacker key (for KO credit)
+        let currentMove = null;
+        let turns = 0, winner = '', tie = false, forfeit = false;
+
+        const sideOf = ref => String(ref || '').slice(0, 2);
+        const key = ref => {
+            const parts = String(ref || '').split(': ');
+            return parts[0].slice(0, 2) + ': ' + parts.slice(1).join(': ');
+        };
+        const baseSpecies = details => String(details || '').split(',')[0].trim();
+        const parseHp = str => {
+            const s = String(str || '');
+            if (/fnt/.test(s)) return 0;
+            const m = s.match(/^(\d+)\/(\d+)/);
+            return m ? Math.round((+m[1] / +m[2]) * 100) : null;
+        };
+        const mon = (side, species) => {
+            const s = sides[side];
+            if (!s || !species) return null;
+            if (!s.mons[species]) {
+                s.mons[species] = { species, moves: [], kos: 0, fainted: false, damageDealt: 0, damageTaken: 0, switchIns: 0, tera: '', item: '' };
+            }
+            return s.mons[species];
+        };
+        const monByKey = k => (nickMap[k] ? mon(sideOf(k), nickMap[k]) : null);
+
+        for (const line of log.split('\n')) {
+            const p = line.split('|');
+            const tags = p.slice(4);
+            switch (p[1]) {
+                case 'player':
+                    if (sides[p[2]] && p[3] && !players[p[2]]) players[p[2]] = p[3];
+                    break;
+                case 'teamsize':
+                    if (sides[p[2]]) sides[p[2]].size = parseInt(p[3], 10) || 0;
+                    break;
+                case 'poke':
+                    if (sides[p[2]]) sides[p[2]].team.push(baseSpecies(p[3]));
+                    break;
+                case 'turn':
+                    turns = parseInt(p[2], 10) || turns;
+                    currentMove = null;
+                    break;
+                case 'switch': case 'drag': case 'replace': {
+                    const side = sideOf(p[2]);
+                    if (!sides[side]) break;
+                    const k = key(p[2]);
+                    const sp = baseSpecies(p[3]);
+                    nickMap[k] = sp;
+                    lastHitBy[k] = null;
+                    const m = mon(side, sp);
+                    if (p[1] !== 'replace') m.switchIns++;
+                    const h = parseHp(p[4]);
+                    if (h !== null) hp[k] = h;
+                    const team = sides[side].team;
+                    if (!team.includes(sp)) {
+                        const wild = team.indexOf(sp.split('-')[0] + '-*'); // e.g. Urshifu-* in team preview
+                        if (wild >= 0) team[wild] = sp; else team.push(sp);
+                    }
+                    if (turns === 0 && p[1] === 'switch') sides[side].leads.push(sp);
+                    break;
+                }
+                case 'move': {
+                    const k = key(p[2]);
+                    const m = monByKey(k);
+                    if (m && p[3] && !m.moves.includes(p[3])) m.moves.push(p[3]);
+                    currentMove = { user: k };
+                    break;
+                }
+                case '-damage': {
+                    const k = key(p[2]);
+                    const h = parseHp(p[3]);
+                    const prev = hp[k] ?? 100;
+                    const lost = h !== null ? Math.max(0, prev - h) : 0;
+                    if (h !== null) hp[k] = h;
+                    const tm = monByKey(k);
+                    if (tm) tm.damageTaken += lost;
+
+                    const indirect = tags.some(t => t.startsWith('[from]'));
+                    if (indirect) { lastHitBy[k] = null; break; }
+                    if (currentMove && currentMove.user !== k && sideOf(currentMove.user) !== sideOf(k)) {
+                        lastHitBy[k] = currentMove.user;
+                        const um = monByKey(currentMove.user);
+                        if (um) um.damageDealt += lost;
+                    }
+                    break;
+                }
+                case '-heal': case '-sethp': {
+                    const h = parseHp(p[3]);
+                    if (h !== null) hp[key(p[2])] = h;
+                    break;
+                }
+                case '-crit': {
+                    const other = sideOf(p[2]) === 'p1' ? 'p2' : 'p1';
+                    sides[other].crits++;
+                    break;
+                }
+                case 'faint': {
+                    const k = key(p[2]);
+                    const side = sideOf(p[2]);
+                    const tm = monByKey(k);
+                    if (tm) tm.fainted = true;
+                    if (sides[side]) sides[side].faints++;
+                    const killer = lastHitBy[k];
+                    const km = killer ? monByKey(killer) : null;
+                    if (km) km.kos++;
+                    lastHitBy[k] = null;
+                    break;
+                }
+                case '-terastallize': {
+                    const m = monByKey(key(p[2]));
+                    if (m) m.tera = p[3] || '';
+                    break;
+                }
+                case '-item': case '-enditem': {
+                    if (tags.some(t => /move: (Trick|Switcheroo)/.test(t))) break;
+                    const m = monByKey(key(p[2]));
+                    if (m && p[3] && !m.item) m.item = p[3];
+                    break;
+                }
+                case 'win': winner = p[2] || ''; break;
+                case 'tie': tie = true; break;
+                case '-message':
+                    if (/forfeited\.?$/i.test(p[2] || '')) forfeit = true;
+                    break;
+            }
+        }
+
+        const out = {
+            format: json.format || '',
+            uploadtime: json.uploadtime || null,
+            rating: json.rating || null,
+            turns, winner, tie, forfeit,
+            loser: '',
+            winnerSide: ''
+        };
+        if (winner) {
+            out.winnerSide = toShowdownId(winner) === toShowdownId(players.p1) ? 'p1' : 'p2';
+            out.loser = out.winnerSide === 'p1' ? players.p2 : players.p1;
+        }
+        ['p1', 'p2'].forEach(s => {
+            const sd = sides[s];
+            const size = sd.size || sd.team.length || Object.keys(sd.mons).length;
+            out[s] = {
+                name: players[s],
+                team: sd.team,
+                leads: sd.leads,
+                faints: sd.faints,
+                critsLanded: sd.crits,
+                remaining: Math.max(0, size - sd.faints),
+                mons: Object.values(sd.mons)
+            };
+        });
+        out.winnerRemaining = out.winnerSide ? out[out.winnerSide].remaining : null;
+        return out;
+    }
 
 </script>
 </body>
