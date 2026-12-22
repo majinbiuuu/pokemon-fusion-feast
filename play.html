@@ -3387,7 +3387,7 @@ window.toggleX3 = function() {
         let settings = window.recState?.settings || { mode: 'Regular', format: 'BO3' };
 
         let payload = {
-    timestamp: Date.now(),
+    timestamp: firebase.database.ServerValue.TIMESTAMP,
     winner,
     winnerRole: getWinnerRoleByName(winner),
     settings,

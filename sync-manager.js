@@ -128,10 +128,7 @@ window.saveConfig = function(key, val) {
 window.db.ref('config').on('value', snap => {
     const c = snap.val() || {};
     
-    if(c.theme) {
-        document.documentElement.style.setProperty('--accent', c.theme);
-        if(document.getElementById('st-theme-color')) document.getElementById('st-theme-color').value = c.theme;
-    }
+    // Theme color now lives at /theme (see theme-manager.js) so desktop, mobile and popout share one source.
     
     const p1Name = c.p1Name || "ALB";
     const p1Color = c.p1Color || "#ff4444";
@@ -163,21 +160,51 @@ window.db.ref('config').on('value', snap => {
     ['frame-play', 'frame-gen', 'frame-music', 'frame-hist', 'frame-lib'].forEach(id => {
         let el = document.getElementById(id);
         if(el && el.contentWindow) el.contentWindow.postMessage({ type: 'CONFIG_UPDATE', p1Name, p1Color, p2Name, p2Color }, '*');
-        if(el && el.contentWindow && c.theme) el.contentWindow.postMessage({ type: 'THEME_UPDATE', color: c.theme }, '*');
     });
+
+    // #5: one-time backfill so every match stores winnerRole (survives future renames)
+    window.backfillWinnerRoles(p1Name, p2Name);
 });
+
+window._winnerRoleBackfillStarted = false;
+window.backfillWinnerRoles = function(p1Name, p2Name) {
+    if (window._winnerRoleBackfillStarted) return;
+    window._winnerRoleBackfillStarted = true;
+
+    const p1 = String(p1Name || 'ALB').trim().toUpperCase();
+    const p2 = String(p2Name || 'BIU').trim().toUpperCase();
+
+    window.db.ref('history').once('value').then(snap => {
+        const all = snap.val() || {};
+        const updates = {};
+
+        Object.entries(all).forEach(([key, entry]) => {
+            if (!entry || entry.separator) return;
+            if (entry.winnerRole === 'p1' || entry.winnerRole === 'p2') return;
+
+            const raw = String(entry.winner || '').trim().toUpperCase();
+            if ([p1, 'ALB', 'P1', 'A'].includes(raw)) updates[key + '/winnerRole'] = 'p1';
+            else if ([p2, 'BIU', 'P2', 'B'].includes(raw)) updates[key + '/winnerRole'] = 'p2';
+        });
+
+        if (Object.keys(updates).length > 0) {
+            window.db.ref('history').update(updates);
+        }
+    }).catch(err => console.warn('winnerRole backfill failed', err));
+};
 
 // --- 5. SCORE & DASHBOARD SYNC ---
 window.modScore = function(p, op) {
-    window.syncLock = true;
-    if(op==='add') window.scores[p]++; else window.scores[p] = Math.max(0, window.scores[p]-1);
-    document.getElementById('score-'+p).innerText = window.scores[p];
-    window.db.ref('dashboard/score' + (p==='alb'?'Alb':'Biu')).set(window.scores[p]);
-    setTimeout(() => window.syncLock = false, 500);
+    // Transaction = both players can click at the same time without losing a point.
+    // The dashboard listener below updates the DOM (Firebase fires it locally right away).
+    window.db.ref('dashboard/score' + (p==='alb'?'Alb':'Biu')).transaction(current => {
+        const n = parseInt(current, 10) || 0;
+        return op === 'add' ? n + 1 : Math.max(0, n - 1);
+    });
 };
 
 window.db.ref('dashboard').on('value', snap => {
-    if(window.syncLock) return; 
+    // No syncLock gate: skipping events here dropped the other player's changes for good.
     const s = snap.val() || {};
     window.scores.alb = s.scoreAlb || 0; 
     window.scores.biu = s.scoreBiu || 0;

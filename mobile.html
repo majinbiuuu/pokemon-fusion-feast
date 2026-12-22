@@ -981,21 +981,7 @@
         // Re-Render History if needed (to update names on cards)
         if(Object.keys(fullHistoryData).length > 0) renderHistoryAndStats(fullHistoryData);
 
-        // --- THEME / PARTY LOGIC ---
-        const partyBtn = document.getElementById('btn-party');
-        if (c.partyMode === true) {
-            if(partyBtn) partyBtn.classList.add('party-on');
-            startPartyLoop();
-        } else {
-            if(partyBtn) partyBtn.classList.remove('party-on');
-            stopPartyLoop(c.theme || '#00beff');
-            // Static RGB fix
-            let hex = c.theme || '#00beff';
-            let r = parseInt(hex.substring(1,3), 16);
-            let g = parseInt(hex.substring(3,5), 16);
-            let b = parseInt(hex.substring(5,7), 16);
-            document.documentElement.style.setProperty('--accent-rgb', `${r}, ${g}, ${b}`);
-        }
+        // --- THEME / PARTY LOGIC --- moved to the shared /theme listener below
 
         // Saved Wallpapers
         const bgContainer = document.getElementById('saved-bg-list');
@@ -1009,6 +995,28 @@
                     div.onclick = () => saveConfig('bgUrl', url);
                     bgContainer.appendChild(div);
                 });
+            }
+        }
+    });
+
+    // B2. THEME & PARTY (shared /theme node, same one the desktop site and popout use)
+    db.ref('theme').on('value', snap => {
+        const t = snap.val() || {};
+        const color = t.color || '#00ff9d';
+        const partyBtn = document.getElementById('btn-party');
+
+        if (t.mode === 'party') {
+            if(partyBtn) partyBtn.classList.add('party-on');
+            startPartyLoop();
+        } else {
+            if(partyBtn) partyBtn.classList.remove('party-on');
+            stopPartyLoop(color);
+            // Static RGB fix
+            if (/^#[0-9a-f]{6}$/i.test(color)) {
+                let r = parseInt(color.substring(1,3), 16);
+                let g = parseInt(color.substring(3,5), 16);
+                let b = parseInt(color.substring(5,7), 16);
+                document.documentElement.style.setProperty('--accent-rgb', `${r}, ${g}, ${b}`);
             }
         }
     });
@@ -1075,6 +1083,37 @@
         if(key === "NEW") db.ref(currentLibPath).push(payload); else db.ref(currentLibPath + "/" + key).update(payload);
         closeLibModal();
     };
+
+    // Replay links are stored as "G{n}: url". Look them up by game number, not array position,
+    // so a missing G1 link can't shift G2's link into G1. Untagged legacy lists fall back to position.
+    function getLinkForGame(links, i) {
+        if (!links) return '';
+        if (typeof links === 'string') links = links.split(',');
+        let arr = [];
+        if (Array.isArray(links)) arr = links;
+        else Object.keys(links).forEach(k => { arr[parseInt(k, 10)] = links[k]; });
+
+        const tag = new RegExp('^\\s*G' + (i + 1) + ':\\s*');
+        const tagged = arr.find(l => typeof l === 'string' && tag.test(l));
+        if (tagged) return tagged.replace(tag, '').trim();
+
+        const anyTagged = arr.some(l => typeof l === 'string' && /^\s*G\d+:/.test(l));
+        if (anyTagged) return '';
+
+        return (typeof arr[i] === 'string') ? arr[i].trim() : '';
+    }
+
+    function getLinkGameCount(links) {
+        if (!links) return 0;
+        if (typeof links === 'string') return links.split(',').length;
+        let max = Array.isArray(links) ? links.length : Object.keys(links).length;
+        const list = Array.isArray(links) ? links : Object.values(links);
+        list.forEach(l => {
+            const m = typeof l === 'string' ? l.match(/^\s*G(\d+):/) : null;
+            if (m) max = Math.max(max, parseInt(m[1], 10));
+        });
+        return max;
+    }
 
     function getWinnerRoleFromHistoryEntry(entry) {
     if (entry && (entry.winnerRole === 'p1' || entry.winnerRole === 'p2')) {
@@ -1154,11 +1193,11 @@ if (winnerRole === 'p1') {
 
         let linksHtml = "";
         let links = data.links || [];
-        if(typeof links === 'string') links = links.split(',');
-        links.forEach((l, i) => {
-            let clean = l.replace(/^G\d+:\s*/, '').trim();
+        const linkCount = getLinkGameCount(links);
+        for (let i = 0; i < linkCount; i++) {
+            let clean = getLinkForGame(links, i);
             if(clean) linksHtml += `<a class="replay-chip" href="${clean}" target="_blank">G${i+1}</a>`;
-        });
+        }
 
         let safeKey = (key ? key + domSuffix : Math.random().toString(36).substr(2, 9));
         
@@ -1705,8 +1744,7 @@ else sel.value = "-";
                 document.getElementById(`g-res-${i}`).value = r;
                 document.getElementById(`g-mode-${i}`).value = g.mode || "";
                 document.getElementById(`g-side-${i}`).value = g.side || "";
-                let l = links[i] || "";
-                document.getElementById(`g-link-${i}`).value = l.replace(/^G\d+:\s*/, '');
+                document.getElementById(`g-link-${i}`).value = getLinkForGame(links, i);
             }
         });
     };
@@ -1736,13 +1774,16 @@ else sel.value = "-";
             let gm = document.getElementById(`g-mode-${i}`).value;
             let gs = document.getElementById(`g-side-${i}`).value;
 
-            if(res !== '-') {
-                let entry = { result: res };
-                if(isChal) { entry.mode = gm; entry.side = gs; }
-                record.push(entry);
-            }
-            if(link) links.push(`G${i+1}: ${link}`);
+            // Always keep a row per game so indexes stay aligned (empty games are trimmed below)
+            let entry = { result: res };
+            if(isChal) { entry.mode = gm; entry.side = gs; }
+            record.push(entry);
+            links.push(link ? `G${i+1}: ${link}` : '');
         }
+
+        // Trim trailing empty games only
+        while (record.length && record[record.length - 1].result === '-' && !record[record.length - 1].mode && !record[record.length - 1].side) record.pop();
+        while (links.length && !links[links.length - 1]) links.pop();
 
         let winnerVal = document.getElementById('ed-winner').value;
         if(winnerVal === 'P1') winnerVal = 'ALB';
@@ -1829,14 +1870,11 @@ else sel.value = "-";
         let idx = THEME_COLORS.indexOf(current);
         let nextColor = (idx === -1) ? THEME_COLORS[0] : THEME_COLORS[(idx + 1) % THEME_COLORS.length];
         
-        db.ref('config/partyMode').set(false);
-        db.ref('config/theme').set(nextColor);
+        db.ref('theme').set({ color: nextColor, mode: 'static' });
     };
 
     window.toggleParty = function() {
-        db.ref('config/partyMode').once('value', snap => {
-            db.ref('config/partyMode').set(!snap.val());
-        });
+        db.ref('theme/mode').transaction(m => (m === 'party') ? 'static' : 'party');
     };
 
     let partyFrameId;

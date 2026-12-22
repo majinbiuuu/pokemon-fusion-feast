@@ -437,6 +437,27 @@ window.updateTopVolIcon = function(val) {
 };
 
 // --- 5. SLOT POPULATION & EXPORT ---
+
+// pokemondb sprite slug: "Mr. Mime" -> mr-mime, "Type: Null" -> type-null, female/male symbols -> -f/-m, accents stripped
+function toPokemonDbSlug(name) {
+    return String(name || '')
+        .toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/\u2640/g, '-f').replace(/\u2642/g, '-m')
+        .replace(/['\u2019.:%]/g, '')
+        .replace(/\s+/g, '-')
+        .replace(/[^a-z0-9-]/g, '')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+}
+
+// Smogon set fields can be arrays of alternatives (["Leftovers", "Rocky Helmet"]). Take the first option.
+function firstOption(v) {
+    return Array.isArray(v) ? firstOption(v[0]) : v;
+}
+
+const SHOWDOWN_STAT_LABELS = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
+
 window.populateColumnSlots = async function(colSuffix, pokemonList) {
     const colId = 'slots-' + colSuffix;
     const container = document.getElementById(colId);
@@ -455,7 +476,7 @@ window.populateColumnSlots = async function(colSuffix, pokemonList) {
         slot.innerText = "..."; 
         
         try {
-            const cleanName = rawName.toLowerCase().replace(/[ .]/g, '-').replace(/'/g, '');
+            const cleanName = toPokemonDbSlug(rawName);
             const imgUrl = `https://img.pokemondb.net/sprites/home/normal/${cleanName}.png`;
             
             const img = document.createElement('img');
@@ -472,13 +493,22 @@ window.populateColumnSlots = async function(colSuffix, pokemonList) {
                     let bestFormat = formatKeys.find(k => k.toLowerCase().includes('natdex')) 
                                   || formatKeys.find(k => k.toLowerCase().includes('ou'))
                                   || formatKeys[0];
-                    buildData = availableFormats[bestFormat]; 
-                    const setNames = Object.keys(buildData);
+                    const formatSets = availableFormats[bestFormat] || {};
+                    const setNames = Object.keys(formatSets);
                     if (setNames.length > 0) {
                         const setName = setNames[0]; 
-                        buildData = buildData[setName];
-                        buildData.format = bestFormat;
-                        buildData.setName = setName;
+                        const rawSet = formatSets[setName] || {};
+                        // Copy instead of mutating the shared smogonData cache
+                        buildData = {
+                            moves: (rawSet.moves || []).map(firstOption).filter(Boolean),
+                            item: firstOption(rawSet.item) || '',
+                            ability: firstOption(rawSet.ability) || '',
+                            nature: firstOption(rawSet.nature) || '',
+                            evs: firstOption(rawSet.evs) || {},
+                            teraType: firstOption(rawSet.teratypes || rawSet.teraType) || '',
+                            format: bestFormat,
+                            setName: setName
+                        };
                     }
                 }
             }
@@ -490,6 +520,7 @@ window.populateColumnSlots = async function(colSuffix, pokemonList) {
                 img.dataset.ability = buildData.ability || "";
                 img.dataset.nature = buildData.nature || "";
                 img.dataset.evs = JSON.stringify(buildData.evs || {});
+                img.dataset.tera = buildData.teraType || "";
                 img.title = `Set: ${buildData.setName} (${buildData.format})`;
             } else {
                 img.dataset.hasBuild = "false";
@@ -532,12 +563,14 @@ window.exportTeamToClipboard = function(colSuffix) {
             let evsLine = "";
             let evParts = [];
             for (const [stat, val] of Object.entries(evsObj)) {
-                evParts.push(`${val} ${stat}`);
+                if (!val) continue;
+                evParts.push(`${val} ${SHOWDOWN_STAT_LABELS[stat.toLowerCase()] || stat}`);
             }
             if (evParts.length > 0) evsLine = `EVs: ${evParts.join(' / ')}`;
 
             exportText += `${name}${item}\n`;
             if(ability) exportText += `${ability}\n`;
+            if(img.dataset.tera) exportText += `Tera Type: ${img.dataset.tera}\n`;
             if(evsLine) exportText += `${evsLine}\n`;
             if(nature) exportText += `${nature}\n`;
             moves.forEach(move => exportText += `- ${move}\n`);
@@ -549,6 +582,10 @@ window.exportTeamToClipboard = function(colSuffix) {
 
     navigator.clipboard.writeText(exportText).then(() => {
         alert(`Team for ${colSuffix.toUpperCase()} copied to clipboard!`);
+    }).catch(err => {
+        console.warn('Clipboard write failed', err);
+        if (window.showCopyFallback) window.showCopyFallback(exportText);
+        else alert('Copy failed. Check the console for the team text.');
     });
 };
 

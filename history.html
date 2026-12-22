@@ -734,11 +734,11 @@ displayWinner = (displayWinner || "-").toUpperCase();
       // Links
       let linkHtml = "";
       let links = data.links || [];
-      if(typeof links === 'string') links = links.split(',');
-      links.forEach((l, idx) => {
-          let cleanLink = l.replace(/^G\d+:\s*/, '').trim(); 
+      const linkCount = getLinkGameCount(links);
+      for (let idx = 0; idx < linkCount; idx++) {
+          let cleanLink = getLinkForGame(links, idx);
           if(cleanLink) linkHtml += `<a href="${cleanLink}" target="_blank" class="link-chip">G${idx+1}</a>`;
-      });
+      }
       
       // SP Display (Next to side)
       let spHtml = (sp && sp !== '-') ? `<span class="sp-val">SP: ${sp}</span>` : '';
@@ -844,14 +844,43 @@ else sel.value = d.winner || '-';
           let sel = document.getElementById(`rec-res-${i}`); 
           sel.innerHTML = `<option value="-" ${recVal==='-'?'selected':''}>-</option><option value="A" ${recVal==='A'?'selected':''}>P1</option><option value="B" ${recVal==='B'?'selected':''}>P2</option>`; 
           
-          let linkVal = ""; 
-          if(links[i]) linkVal = links[i].replace(/^G\d+:\s*/, ''); 
-          document.getElementById(`rec-link-${i}`).value = linkVal; 
+          document.getElementById(`rec-link-${i}`).value = getLinkForGame(links, i); 
       } 
   }
   
   function closeModal() { document.getElementById('edit-modal').style.display = 'none'; }
   function clearInputs() { ['in-mode','in-side','in-points','in-sp'].forEach(id => document.getElementById(id).value = ""); }
+
+  // Replay links are stored as "G{n}: url" (same as Play + Mobile). Look up by game number so a
+  // missing G1 link can't shift G2's link into G1. Untagged legacy lists fall back to position.
+  function getLinkForGame(links, i) {
+      if (!links) return '';
+      if (typeof links === 'string') links = links.split(',');
+      let arr = [];
+      if (Array.isArray(links)) arr = links;
+      else Object.keys(links).forEach(k => { arr[parseInt(k, 10)] = links[k]; });
+
+      const tag = new RegExp('^\\s*G' + (i + 1) + ':\\s*');
+      const tagged = arr.find(l => typeof l === 'string' && tag.test(l));
+      if (tagged) return tagged.replace(tag, '').trim();
+
+      const anyTagged = arr.some(l => typeof l === 'string' && /^\s*G\d+:/.test(l));
+      if (anyTagged) return '';
+
+      return (typeof arr[i] === 'string') ? arr[i].trim() : '';
+  }
+
+  function getLinkGameCount(links) {
+      if (!links) return 0;
+      if (typeof links === 'string') return links.split(',').length;
+      let max = Array.isArray(links) ? links.length : Object.keys(links).length;
+      const list = Array.isArray(links) ? links : Object.values(links);
+      list.forEach(l => {
+          const m = typeof l === 'string' ? l.match(/^\s*G(\d+):/) : null;
+          if (m) max = Math.max(max, parseInt(m[1], 10));
+      });
+      return max;
+  }
 
   function getWinnerRoleFromMatch(match) {
     if (match && (match.winnerRole === 'p1' || match.winnerRole === 'p2')) {
@@ -875,12 +904,13 @@ else sel.value = d.winner || '-';
           let m = document.getElementById(`rec-mode-${i}`).value;
           let s = document.getElementById(`rec-side-${i}`).value;
           
-          // Save if any data exists for this row
-          if(res !== '-' || m || s) {
-              record.push({ result: res, mode: m, side: s }); 
-          }
-          if(link) links.push(link); 
+          // Keep one row per game so indexes stay aligned (trailing empties trimmed below)
+          record.push({ result: res, mode: m, side: s }); 
+          links.push(link ? `G${i+1}: ${link}` : ''); 
       }
+
+      while (record.length && record[record.length - 1].result === '-' && !record[record.length - 1].mode && !record[record.length - 1].side) record.pop();
+      while (links.length && !links[links.length - 1]) links.pop();
       
       const winnerValue = document.getElementById('in-winner').value;
 
@@ -893,10 +923,10 @@ const payload = {
     winnerRole: getWinnerRoleFromMatch({ winner: winnerValue }),
     record: record, 
     links: links, 
-    timestamp: id ? undefined : Date.now() 
+    timestamp: id ? undefined : firebase.database.ServerValue.TIMESTAMP 
 };
       
-      if(!id) payload.timestamp = Date.now(); else delete payload.timestamp; 
+      if(!id) payload.timestamp = firebase.database.ServerValue.TIMESTAMP; else delete payload.timestamp; 
       if(id) db.ref('history/' + id).update(payload); else db.ref('history').push(payload);
       closeModal();
   }
@@ -944,7 +974,7 @@ const payload = {
 
   const ref = editId ? db.ref('history/' + editId) : db.ref('history').push();
 
-  if (!editId) payload.timestamp = Date.now();
+  if (!editId) payload.timestamp = firebase.database.ServerValue.TIMESTAMP;
 
   console.log('[saveRedeem] editId=', editId, 'payload=', payload);
 
@@ -1004,7 +1034,7 @@ const payload = {
   };
 
   const ref = editId ? db.ref('history/' + editId) : db.ref('history').push();
-  if (!editId) payload.timestamp = Date.now();
+  if (!editId) payload.timestamp = firebase.database.ServerValue.TIMESTAMP;
 
   console.log('[saveSeason] editId=', editId, 'payload=', payload);
 
