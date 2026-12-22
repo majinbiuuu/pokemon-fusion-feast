@@ -387,19 +387,47 @@
   .st-sprite { width: 56px; height: 56px; image-rendering: pixelated; flex-shrink: 0; }
   .st-mon-name { font-size: 0.75rem; font-weight: 900; color: #fff; }
   .st-mon-used { font-size: 0.5rem; color: #777; font-weight: 700; text-transform: uppercase; }
-  .st-tera { font-size: 0.5rem; color: var(--theme-green); font-weight: 800; }
   .st-wr { height: 6px; background: #222; border-radius: 3px; overflow: hidden; }
   .st-wr > div { height: 100%; background: var(--theme-green); }
   .st-grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
   .st-mini-val { font-size: 0.65rem; font-weight: 900; color: #eee; }
   .st-mini-lbl { font-size: 0.42rem; color: #666; font-weight: 800; text-transform: uppercase; }
-  .st-moves { font-size: 0.5rem; color: #888; line-height: 1.4; }
 
   .st-tables { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
   .st-table { width: 100%; border-collapse: collapse; font-size: 0.55rem; }
   .st-table th { text-align: left; color: #666; font-weight: 800; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid #222; }
   .st-table td { padding: 6px 8px; border-bottom: 1px solid #1a1a1a; color: #ccc; }
   .st-table .num { text-align: right; }
+
+  /* Pokémon search */
+  .st-search { position: relative; display: flex; align-items: center; gap: 8px; background: #0b0b0b; border: 1px solid #333; border-radius: 6px; padding: 0 10px; }
+  .st-search:focus-within { border-color: var(--theme-green); }
+  .st-search i { color: #555; font-size: 0.6rem; }
+  .st-search input { flex: 1; background: none; border: none; outline: none; color: #fff; font-size: 0.65rem; font-weight: 700; padding: 8px 0; font-family: inherit; }
+  .st-search input::placeholder { color: #555; }
+  .st-search-clear { background: none; border: none; color: #666; cursor: pointer; font-size: 0.65rem; padding: 4px; display: none; }
+  .st-search-clear:hover { color: #fff; }
+  .st-auto {
+      position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: #080808; border: 1px solid #333;
+      border-radius: 0 0 8px 8px; max-height: 260px; overflow-y: auto; display: none; z-index: 1000;
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.55);
+  }
+  .st-auto-item { padding: 9px 12px; cursor: pointer; border-bottom: 1px solid #1a1a1a; font-size: 0.65rem; color: #aaa; }
+  .st-auto-item:hover { background: var(--theme-green); color: #000; font-weight: 800; }
+  .st-auto-match { color: var(--theme-green); font-weight: 800; }
+  .st-auto-item:hover .st-auto-match { color: #000; }
+  .st-sr-head { display: flex; align-items: center; gap: 14px; }
+  .st-sr-head .st-sprite { width: 72px; height: 72px; }
+  .st-sr-name { font-size: 1rem; font-weight: 900; color: #fff; }
+  .st-sr-sub { font-size: 0.5rem; color: #777; font-weight: 700; text-transform: uppercase; }
+  .st-sr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .st-sr-card { background: rgba(255,255,255,0.03); border: 1px solid #222; border-top: 3px solid var(--pc, var(--theme-green)); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .st-sr-player { font-size: 0.75rem; font-weight: 900; color: var(--pc, var(--theme-green)); }
+  .st-sr-card.unused { opacity: 0.55; }
+  .st-sr-card .st-wr > div { background: var(--pc, var(--theme-green)); }
+  .st-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; text-align: center; }
+  .st-sr-vs { font-size: 0.5rem; color: #888; border-top: 1px solid #1a1a1a; padding-top: 8px; }
+  .st-sr-picks { display: flex; flex-wrap: wrap; gap: 8px; }
 
   .st-empty { text-align: center; color: #555; font-weight: 800; padding: 40px 0; font-size: 0.8rem; }
   .st-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid #222; padding-top: 12px; }
@@ -409,6 +437,7 @@
       .st-mons { grid-template-columns: repeat(2, 1fr); }
       .st-tiles { grid-template-columns: repeat(2, 1fr); }
       .st-tables { grid-template-columns: 1fr; }
+      .st-sr-grid { grid-template-columns: 1fr; }
   }
 
 </style>
@@ -553,6 +582,12 @@
           <button id="st-scope-all" class="active" onclick="setStatsScope('all')">All Time</button>
           <button id="st-scope-season" onclick="setStatsScope('season')">This Season</button>
         </div>
+      </div>
+      <div class="st-search">
+        <i class="fas fa-search"></i>
+        <input type="text" id="st-search" placeholder="Search a Pokémon to compare both players" autocomplete="off" oninput="setStatsSearch(this.value); showStatsAuto(this.value)" onkeydown="statsSearchKey(event)">
+        <div class="st-auto" id="st-auto"></div>
+        <button class="st-search-clear" id="st-search-clear" onclick="setStatsSearch('')" title="Clear search"><i class="fas fa-times"></i></button>
       </div>
       <div id="st-body" style="display:flex; flex-direction:column; gap:12px;"></div>
       <div class="st-foot">
@@ -1171,7 +1206,8 @@ const payload = {
      ===================================================================== */
   window.replayAliases = {};
   let statsScope = 'all';
-  let statsPlayer = null;      // Showdown id of the selected player ('' = everyone)
+  let statsPlayer = null;      // Showdown id of the selected player
+  let statsSearch = '';        // Pokémon name typed into the search bar
   let statsBackfillBusy = false;
 
   db.ref('replayAliases').on('value', snap => {
@@ -1212,7 +1248,53 @@ const payload = {
       document.getElementById('st-scope-season').classList.toggle('active', s === 'season');
       renderStats();
   }
-  function setStatsPlayer(id) { statsPlayer = id; renderStats(); }
+  function setStatsPlayer(id) { statsPlayer = id; setStatsSearch(''); }
+  window.statsSpecies = [];
+  function statsAutoMatches(val) {
+      const q = toShowdownId(val);
+      if (!q) return [];
+      return window.statsSpecies
+          .filter(sp => toShowdownId(sp).includes(q))
+          .sort((a, b) => (toShowdownId(b).startsWith(q) - toShowdownId(a).startsWith(q)) || a.length - b.length)
+          .slice(0, 10);
+  }
+  function hideStatsAuto() { document.getElementById('st-auto').style.display = 'none'; }
+  function showStatsAuto(val) {
+      const list = document.getElementById('st-auto');
+      list.innerHTML = '';
+      const matches = statsAutoMatches(val);
+      // Hide when nothing matches, or when the text already is the only match
+      if (!matches.length || (matches.length === 1 && toShowdownId(matches[0]) === toShowdownId(val))) { hideStatsAuto(); return; }
+      const typed = String(val).trim();
+      const safe = typed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      matches.forEach(sp => {
+          const div = document.createElement('div');
+          div.className = 'st-auto-item';
+          div.innerHTML = safe ? esc(sp).replace(new RegExp(`(${safe})`, 'i'), '<span class="st-auto-match">$1</span>') : esc(sp);
+          div.onclick = () => { hideStatsAuto(); setStatsSearch(sp); };
+          list.appendChild(div);
+      });
+      list.style.display = 'block';
+  }
+  function statsSearchKey(e) {
+      if (e.key === 'Enter') {
+          const top = statsAutoMatches(e.target.value)[0];
+          if (top) setStatsSearch(top);
+          hideStatsAuto();
+      } else if (e.key === 'Escape' && document.getElementById('st-auto').style.display === 'block') {
+          e.stopPropagation(); hideStatsAuto();
+      }
+  }
+  document.addEventListener('click', e => { if (!e.target.closest('.st-search')) hideStatsAuto(); });
+
+  function setStatsSearch(q) {
+      statsSearch = q;
+      const input = document.getElementById('st-search');
+      if (input.value !== q) input.value = q;
+      document.getElementById('st-search-clear').style.display = q ? 'block' : 'none';
+      if (!q) hideStatsAuto();
+      renderStats();
+  }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && isStatsOpen()) closeStatsModal(); });
 
   // Every saved game that has replay data, plus links that still need to be read
@@ -1267,11 +1349,9 @@ const payload = {
           arr(side.mons).forEach(mn => {
               const k = mn.species;
               if (!k) return;
-              const o = mons[k] || (mons[k] = { species: k, used: 0, wins: 0, kos: 0, dmg: 0, faints: 0, tera: {}, moves: {} });
+              const o = mons[k] || (mons[k] = { species: k, used: 0, wins: 0, kos: 0, dmg: 0, faints: 0, });
               o.used++; if (won) o.wins++;
               o.kos += mn.kos || 0; o.dmg += mn.damageDealt || 0; if (mn.fainted) o.faints++;
-              if (mn.tera) o.tera[mn.tera] = (o.tera[mn.tera] || 0) + 1;
-              arr(mn.moves).forEach(mv => { o.moves[mv] = (o.moves[mv] || 0) + 1; });
               st.kos += mn.kos || 0; st.dmg += mn.damageDealt || 0;
           });
 
@@ -1285,11 +1365,9 @@ const payload = {
           });
       });
 
-      const topKey = obj => Object.entries(obj).sort((a, b) => b[1] - a[1]);
       st.topMons = Object.values(mons)
           .sort((a, b) => b.used - a.used || b.wins - a.wins || b.kos - a.kos)
-          .slice(0, 6)
-          .map(o => ({ ...o, tera: topKey(o.tera)[0]?.[0] || '', moves: topKey(o.moves).slice(0, 4).map(x => x[0]) }));
+          .slice(0, 6);
       st.mvp = Object.values(mons).sort((a, b) => b.kos - a.kos)[0] || null;
       st.leads = Object.values(leads).sort((a, b) => b.games - a.games || b.wins - a.wins).slice(0, 5);
       st.faced = Object.values(faced).sort((a, b) => b.games - a.games).slice(0, 5);
@@ -1307,7 +1385,7 @@ const payload = {
           (names[id] || (names[id] = { id, name: n, games: 0 })).games++;
       }));
       const list = Object.values(names).sort((a, b) => b.games - a.games);
-      if (statsPlayer === null || (statsPlayer && !names[statsPlayer])) statsPlayer = list[0]?.id || '';
+      if (!statsPlayer || !names[statsPlayer]) statsPlayer = list[0]?.id || '';
 
       const chipColor = id => {
           const role = window.replayAliases[id];
@@ -1318,11 +1396,10 @@ const payload = {
           return role === 'A' ? window.p1Name : role === 'B' ? window.p2Name : '';
       };
       document.getElementById('st-chips').innerHTML = list.map(p => `
-          <button class="st-chip ${statsPlayer === p.id ? 'active' : ''}" style="--chip-color:${chipColor(p.id)}" onclick="setStatsPlayer('${p.id}')">
+          <button class="st-chip ${statsPlayer === p.id && !statsSearch.trim() ? 'active' : ''}" style="--chip-color:${chipColor(p.id)}" onclick="setStatsPlayer('${p.id}')">
               ${esc(p.name)}${chipAlias(p.id) ? `<span class="st-alias">(${esc(chipAlias(p.id))})</span>` : ''}
               <span class="st-count">${p.games}</span>
-          </button>`).join('') + (list.length ? `
-          <button class="st-chip ${statsPlayer === '' ? 'active' : ''}" onclick="setStatsPlayer('')">Everyone</button>` : '');
+          </button>`).join('');
 
       // Footer
       const note = document.getElementById('st-foot-note');
@@ -1334,6 +1411,17 @@ const payload = {
       if (!games.length) {
           body.innerHTML = `<div class="st-empty">No replay stats yet.<br><span style="font-size:0.55rem;color:#444">
               Games saved from Play with a Showdown link get stats automatically${missing.length ? ', or press Read Old Links below' : ''}.</span></div>`;
+          return;
+      }
+
+      // Every Pokémon either side has brought, for the search suggestions
+      const allSpecies = new Set();
+      games.forEach(({ rep }) => ['p1', 'p2'].forEach(s => arr(rep[s]?.mons).forEach(mn => { if (mn.species) allSpecies.add(mn.species); })));
+      const speciesList = [...allSpecies].sort((a, b) => a.localeCompare(b));
+      window.statsSpecies = speciesList;
+
+      if (statsSearch.trim()) {
+          body.innerHTML = renderSearchResult(games, speciesList, statsSearch, chipColor);
           return;
       }
 
@@ -1352,7 +1440,6 @@ const payload = {
                   <div>
                       <div class="st-mon-name">${esc(m.species)}</div>
                       <div class="st-mon-used">Used ${m.used} · ${wr}% WR</div>
-                      ${m.tera ? `<div class="st-tera">Tera ${esc(m.tera)}</div>` : ''}
                   </div>
               </div>
               <div class="st-wr"><div style="width:${wr}%"></div></div>
@@ -1362,7 +1449,6 @@ const payload = {
                   <div><div class="st-mini-val">${Math.round(m.dmg / m.used)}%</div><div class="st-mini-lbl">Dmg/Game</div></div>
                   <div><div class="st-mini-val">${pct(m.faints, m.used)}%</div><div class="st-mini-lbl">Fainted</div></div>
               </div>
-              <div class="st-moves">${m.moves.length ? m.moves.map(esc).join(' · ') : 'No moves seen'}</div>
           </div>`;
       };
 
@@ -1395,6 +1481,90 @@ const payload = {
               ${rowTable('Best Leads', 'Lead', st.leads)}
               ${rowTable('Most Faced', 'Opponent Pokémon', st.faced)}
           </div>`;
+  }
+
+  // One Pokémon, shown for each player. Showdown names linked to P1/P2 are merged into that player.
+  function renderSearchResult(games, speciesList, query, chipColor) {
+      const q = toShowdownId(query);
+      if (!q) return '';
+      const exact = speciesList.find(sp => toShowdownId(sp) === q);
+      const partial = speciesList.filter(sp => toShowdownId(sp).includes(q));
+      const species = exact || (partial.length === 1 ? partial[0] : null);
+
+      if (!species) {
+          if (!partial.length) return `<div class="st-empty">No one has used a Pokémon matching "${esc(query)}" yet.</div>`;
+          return `<div class="st-section">Pick one</div>
+              <div class="st-sr-picks">${partial.slice(0, 24).map(sp =>
+                  `<button class="st-chip" data-sp="${esc(sp)}" onclick="setStatsSearch(this.dataset.sp)">${esc(sp)}</button>`).join('')}</div>`;
+      }
+
+      const groupOf = id => { const r = window.replayAliases[id]; return r === 'A' || r === 'B' ? r : id; };
+      const groups = {};
+      const getGroup = (name) => {
+          const id = toShowdownId(name), g = groupOf(id);
+          return groups[g] || (groups[g] = {
+              key: g,
+              label: g === 'A' ? window.p1Name : g === 'B' ? window.p2Name : name,
+              color: chipColor(id),
+              games: 0, used: 0, wins: 0, kos: 0, dmg: 0, faints: 0, led: 0, faced: 0, facedWins: 0
+          });
+      };
+
+      games.forEach(({ rep }) => ['p1', 'p2'].forEach(s => {
+          const side = rep[s];
+          if (!side || !side.name) return;
+          const opp = rep[s === 'p1' ? 'p2' : 'p1'] || {};
+          const won = !rep.tie && rep.winnerSide === s;
+          const g = getGroup(side.name);
+          g.games++;
+          const mn = arr(side.mons).find(m => m.species === species);
+          if (mn) {
+              g.used++; if (won) g.wins++;
+              g.kos += mn.kos || 0; g.dmg += mn.damageDealt || 0; if (mn.fainted) g.faints++;
+              if (arr(side.leads).includes(species)) g.led++;
+          }
+          if (arr(opp.mons).some(m => m.species === species)) { g.faced++; if (won) g.facedWins++; }
+      }));
+
+      const order = g => g.key === 'A' ? 0 : g.key === 'B' ? 1 : 2;
+      const list = Object.values(groups).sort((a, b) => order(a) - order(b) || b.games - a.games);
+      const totalUsed = list.reduce((n, g) => n + g.used, 0);
+
+      const card = g => {
+          const wr = pct(g.wins, g.used);
+          const vs = g.faced ? `Faced it ${g.faced}x and went ${g.facedWins}-${g.faced - g.facedWins} (${pct(g.facedWins, g.faced)}%)` : 'Never faced it';
+          if (!g.used) return `
+          <div class="st-sr-card unused" style="--pc:${g.color}">
+              <div class="st-sr-player">${esc(g.label)}</div>
+              <div class="st-mon-used">Never used in ${g.games} games</div>
+              <div class="st-sr-vs">${vs}</div>
+          </div>`;
+          return `
+          <div class="st-sr-card" style="--pc:${g.color}">
+              <div class="st-sr-player">${esc(g.label)}</div>
+              <div class="st-mon-used">Used in ${g.used} of ${g.games} games (${pct(g.used, g.games)}%)</div>
+              <div class="st-wr"><div style="width:${wr}%"></div></div>
+              <div class="st-grid3">
+                  <div><div class="st-mini-val">${g.wins}-${g.used - g.wins}</div><div class="st-mini-lbl">W-L</div></div>
+                  <div><div class="st-mini-val">${wr}%</div><div class="st-mini-lbl">Win Rate</div></div>
+                  <div><div class="st-mini-val">${g.kos}</div><div class="st-mini-lbl">KOs</div></div>
+                  <div><div class="st-mini-val">${Math.round(g.dmg / g.used)}%</div><div class="st-mini-lbl">Dmg/Game</div></div>
+                  <div><div class="st-mini-val">${pct(g.faints, g.used)}%</div><div class="st-mini-lbl">Fainted</div></div>
+                  <div><div class="st-mini-val">${g.led}</div><div class="st-mini-lbl">Times Led</div></div>
+              </div>
+              <div class="st-sr-vs">${vs}</div>
+          </div>`;
+      };
+
+      return `
+          <div class="st-sr-head">
+              <img class="st-sprite" src="${spriteUrl(species)}" alt="" onerror="this.style.visibility='hidden'">
+              <div>
+                  <div class="st-sr-name">${esc(species)}</div>
+                  <div class="st-sr-sub">Brought ${totalUsed} times across ${games.length} games</div>
+              </div>
+          </div>
+          <div class="st-sr-grid">${list.map(card).join('')}</div>`;
   }
 
   // Reads replays for old matches that only have links, and saves the stats into each match
