@@ -183,6 +183,7 @@
       <div class="chat-trigger" onclick="toggleChat()" title="Open Chat">
         <i class="fas fa-comment-alt"></i>
       </div>
+      <span id="chat-unread-badge" class="chat-unread-badge" onclick="toggleChat(true)" title="Unread messages"></span>
     </div>
   </div>
 
@@ -330,39 +331,37 @@
 
 
   <!-- CHAT WINDOW -->
-<div id="chat-window" class="chat-window">
-    <div id="chat-header" class="chat-header">
-        <div class="chat-room-tabs">
-            <button type="button" class="chat-room-tab active" data-room="general" onclick="switchChatRoom('general')">General</button>
-            <button type="button" class="chat-room-tab" data-room="improvements" onclick="switchChatRoom('improvements')">Improvements</button>
-            <button type="button" class="chat-room-tab" data-room="local" onclick="switchChatRoom('local')">Local</button>
-        </div>
+  <div id="chat-window" class="chat-window" role="dialog" aria-label="Chat">
+    <div id="chat-header" class="chat-header" title="Drag to move · double-click to reset">
+      <div class="chat-room-tabs">
+        <button type="button" class="chat-room-tab active" data-room="general" onclick="switchChatRoom('general')">General <span class="chat-tab-badge" data-badge-room="general"></span></button>
+        <button type="button" class="chat-room-tab" data-room="improvements" onclick="switchChatRoom('improvements')">Improvements <span class="chat-tab-badge" data-badge-room="improvements"></span></button>
+        <button type="button" class="chat-room-tab" data-room="local" onclick="switchChatRoom('local')"><i class="fas fa-lock"></i> Local</button>
+      </div>
 
-        <div class="chat-header-actions">
-    <button type="button" id="chat-local-clear" class="chat-icon-btn chat-local-clear" onclick="clearLocalChat()" title="Clear Local Notes" style="display:none;">
-        <i class="fas fa-trash"></i>
-    </button>
-    <button type="button" class="chat-icon-btn" onclick="zoomChatFont(-1)" title="Smaller">
-        <i class="fas fa-minus"></i>
-    </button>
-    <button type="button" class="chat-icon-btn" onclick="zoomChatFont(1)" title="Larger">
-        <i class="fas fa-plus"></i>
-    </button>
-    <div class="chat-close" onclick="toggleChat()">&times;</div>
-</div>
+      <div class="chat-header-actions">
+        <button type="button" class="chat-icon-btn" onclick="zoomChatFont(-1)" title="Smaller text"><i class="fas fa-minus"></i></button>
+        <button type="button" class="chat-icon-btn" onclick="zoomChatFont(1)" title="Larger text"><i class="fas fa-plus"></i></button>
+        <button type="button" class="chat-icon-btn" onclick="resetChatWindow()" title="Reset size and position"><i class="fas fa-compress"></i></button>
+        <button type="button" class="chat-close" onclick="toggleChat(false)" title="Close">&times;</button>
+      </div>
     </div>
 
     <div class="chat-content">
+      <div class="chat-output-wrap">
         <div id="chat-output" class="chat-output"></div>
+        <button type="button" id="chat-jump" class="chat-jump" onclick="scrollChatToBottom(true)"><i class="fas fa-arrow-down"></i> <span>New messages</span></button>
+      </div>
 
-        <div class="chat-input-area">
-            <textarea id="chat-input" class="chat-input" placeholder="Type a message..." maxlength="1000" rows="1" autocomplete="off"></textarea>
-            <button class="chat-send-btn" onclick="sendMessage()">
-                <i class="fas fa-paper-plane"></i>
-            </button>
+      <div class="chat-input-area">
+        <div class="chat-input-row">
+          <textarea id="chat-input" class="chat-input" placeholder="Message General..." maxlength="2000" rows="1" autocomplete="off"></textarea>
+          <button type="button" id="chat-send-btn" class="chat-send-btn" onclick="sendMessage()" title="Send" disabled><i class="fas fa-paper-plane"></i></button>
         </div>
+        <div class="chat-input-hint"><span>Enter to send &middot; Shift+Enter for a new line</span><span id="chat-char-count"></span></div>
+      </div>
     </div>
-</div>
+  </div>
 
 </body>
 </html>
