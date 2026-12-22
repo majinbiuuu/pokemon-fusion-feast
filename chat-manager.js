@@ -1,166 +1,289 @@
-/* chat-manager.js */
-/* Compact chat: room tabs + message-only zoom + draggable window */
+/* chat-manager.js  v2.0 */
+/* Desktop chat: General + Improvements (synced), Local (this browser only).
+   Unread bubbles, resizable + remembered window, no auto-deleting of history. */
 
 const CHAT_ROOMS = {
     general: { path: 'chat', local: false, label: 'General' },
     improvements: { path: 'chatRooms/improvements', local: false, label: 'Improvements' },
     local: { path: null, local: true, label: 'Local' }
 };
+const CHAT_REMOTE_ROOMS = ['general', 'improvements'];
+const CHAT_LOCAL_NOTES_KEY = 'chat_local_notes_v2';   // shared with mobile.html on the same browser
+const CHAT_RECT_KEY = 'chatWindowRect';
+const CHAT_MAX_LEN = 2000;
+const CHAT_DEFAULT_SIZE = { width: 420, height: 600 };
 
 window.isChatOpen = false;
-window.chatCleanupRan = false;
-window.chatRoomRef = null;
+window.chatRoomRef = null; // kept for older code that checks it
 window.currentChatRoom = CHAT_ROOMS[localStorage.getItem('chatRoom')] ? localStorage.getItem('chatRoom') : 'general';
+
+const chatState = {
+    cache: { general: [], improvements: [], local: [] },
+    ready: { general: false, improvements: false },
+    remoteReads: {},
+    remoteReadsRef: null,
+    remoteReadsRole: null,
+    remoteReadsLoaded: false,
+    newMarker: {},
+    atBottom: true,
+    names: { p1: 'P1', p2: 'P2' },
+    baseTitle: document.title
+};
 
 let savedFont = parseInt(localStorage.getItem('chatMessageFontPx') || '15', 10);
 window.chatMessageFontPx = Number.isNaN(savedFont) ? 15 : savedFont;
 
 document.addEventListener('DOMContentLoaded', () => {
+    chatState.baseTitle = document.title;
     initChatSystem();
     initDraggableChat();
     applyChatMessageFont(window.chatMessageFontPx);
     syncChatTabs();
 });
 
+/* -------------------------------------------------- helpers */
+function escapeHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[m]);
+}
+
+function chatSafeColor(c, fallback) {
+    return /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i.test(String(c || '').trim()) ? String(c).trim() : fallback;
+}
+
+function chatMyRole() { return window.myRole || localStorage.getItem('myRole') || 'spectator'; }
+
+function chatPresenceId() {
+    let id = localStorage.getItem('presenceId');
+    if (!id) { id = Date.now().toString() + Math.random().toString().slice(2, 5); localStorage.setItem('presenceId', id); }
+    return id;
+}
+function chatSenderKey() { return `${chatPresenceId()}::${chatMyRole()}`; }
+
+function chatNameForRole(role) {
+    if (role === 'p1') return (document.getElementById('st-p1-name')?.value || chatState.names.p1 || 'Player 1');
+    if (role === 'p2') return (document.getElementById('st-p2-name')?.value || chatState.names.p2 || 'Player 2');
+    return 'Spectator';
+}
+
+function chatColorForRole(role) {
+    if (role === 'p1') return 'var(--p1-color, #ff4444)';
+    if (role === 'p2') return 'var(--p2-color, #4488ff)';
+    return '#999999';
+}
+
+function getChatPath(room) { return (CHAT_ROOMS[room] || CHAT_ROOMS.general).path; }
+function getChatRoomLabel(room) { return (CHAT_ROOMS[room] || CHAT_ROOMS.general).label; }
+function isLocalRoom(room) { return !!(CHAT_ROOMS[room] || CHAT_ROOMS.general).local; }
+
+/* -------------------------------------------------- setup */
 function initChatSystem() {
-    const chatOutput = document.getElementById('chat-output');
+    const out = document.getElementById('chat-output');
     const input = document.getElementById('chat-input');
+    if (!out) return;
 
-    if (!chatOutput) return;
-
-    renderEmptyState();
+    chatState.cache.local = getLocalChatMessages();
 
     if (window.db) {
-        runChatCleanup();
+        window.db.ref('config').on('value', snap => {
+            const c = snap.val() || {};
+            chatState.names.p1 = c.p1Name || 'ALB';
+            chatState.names.p2 = c.p2Name || 'BIU';
+            renderChat();
+        });
+
+        CHAT_REMOTE_ROOMS.forEach(room => {
+            window.db.ref(getChatPath(room)).on('value', snap => {
+                const v = snap.val() || {};
+                chatState.cache[room] = Object.entries(v)
+                    .filter(([, m]) => m && typeof m === 'object' && m.text)
+                    .map(([k, m]) => ({ ...m, _k: k }))
+                    .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+                chatState.ready[room] = true;
+                maybeInitChatBaselines();
+                if (room === window.currentChatRoom) {
+                    renderChat();
+                    if (isChatVisible()) markChatRead(room);
+                }
+                updateChatBadges();
+            });
+        });
+
+        subscribeChatReads();
+        // Role can change from the settings panel; re-point read tracking when it does
+        setInterval(() => { if (chatState.remoteReadsRole !== chatMyRole()) { subscribeChatReads(); renderChat(); } }, 1500);
     }
 
-    subscribeToChatRoom(window.currentChatRoom);
+    out.addEventListener('scroll', updateChatAtBottom, { passive: true });
 
     if (input) {
-        input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+        input.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
                 e.preventDefault();
                 sendMessage();
             }
+            if (e.key === 'Escape') { e.preventDefault(); toggleChat(false); }
         });
-
-        input.addEventListener('input', autoResizeChatInput);
-
-        ['paste', 'copy', 'cut', 'drop'].forEach(evt => {
-            input.addEventListener(evt, ev => ev.stopPropagation());
+        input.addEventListener('input', () => {
+            const stick = chatState.atBottom;
+            autoResizeChatInput();
+            updateChatComposeState();
+            if (stick) scrollChatToBottom();
         });
-
+        ['paste', 'copy', 'cut', 'drop'].forEach(evt => input.addEventListener(evt, ev => ev.stopPropagation()));
         autoResizeChatInput();
+        updateChatComposeState();
     }
+
+    window.addEventListener('storage', e => {
+        const k = e.key || '';
+        if (k === CHAT_LOCAL_NOTES_KEY || k.startsWith('chat_local_notes::')) {
+            chatState.cache.local = getLocalChatMessages();
+            if (isLocalRoom(window.currentChatRoom)) renderChat();
+        }
+        if (k.startsWith('chatLastRead::')) updateChatBadges();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+        if (isChatVisible()) markChatRead(window.currentChatRoom);
+        updateChatBadges();
+    });
+
+    window.addEventListener('resize', () => { if (window.isChatOpen) clampChatWindow(true); });
+
+    subscribeToChatRoom(window.currentChatRoom);
 }
 
-function getChatPath(room) {
-    return (CHAT_ROOMS[room] || CHAT_ROOMS.general).path;
-}
-
-function getChatRoomLabel(room) {
-    const safeRoom = CHAT_ROOMS[room] ? room : 'general';
-    return CHAT_ROOMS[safeRoom].label || safeRoom.charAt(0).toUpperCase() + safeRoom.slice(1);
-}
-
-function isLocalRoom(room) {
-    const safeRoom = CHAT_ROOMS[room] ? room : 'general';
-    return !!CHAT_ROOMS[safeRoom].local;
-}
-
-function getLocalChatStorageKey() {
-    const presenceId = localStorage.getItem('presenceId') || 'local';
-    const role = window.myRole || 'spectator';
-    return `chat_local_notes::${presenceId}::${role}`;
-}
-
+/* -------------------------------------------------- local notes (never trimmed, never auto-cleared) */
 function getLocalChatMessages() {
-    try {
-        const data = JSON.parse(localStorage.getItem(getLocalChatStorageKey()) || '[]');
-        return Array.isArray(data) ? data : [];
-    } catch (e) {
-        return [];
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem(CHAT_LOCAL_NOTES_KEY) || '[]'); } catch (e) {}
+    if (!Array.isArray(list)) list = [];
+
+    // Merge notes saved under the old per-role keys so nothing goes missing when the role changes
+    const seen = new Set(list.map(n => (n.timestamp || 0) + '|' + n.text));
+    let changed = false;
+    for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith('chat_local_notes::')) continue;
+        try {
+            (JSON.parse(localStorage.getItem(k) || '[]') || []).forEach(n => {
+                if (!n || !n.text) return;
+                const id = (n.timestamp || 0) + '|' + n.text;
+                if (!seen.has(id)) { seen.add(id); list.push({ ...n, localOnly: true }); changed = true; }
+            });
+        } catch (e) {}
     }
+    list.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+    if (changed) { try { localStorage.setItem(CHAT_LOCAL_NOTES_KEY, JSON.stringify(list)); } catch (e) {} }
+    return list;
 }
 
 function setLocalChatMessages(list) {
-    localStorage.setItem(getLocalChatStorageKey(), JSON.stringify((list || []).slice(-300)));
+    localStorage.setItem(CHAT_LOCAL_NOTES_KEY, JSON.stringify(list || []));
 }
 
-function clearLocalChatMessages() {
-    localStorage.removeItem(getLocalChatStorageKey());
+/* -------------------------------------------------- read tracking + unread bubbles */
+function chatLrKey(room) { return 'chatLastRead::' + room; }
+function getChatLastRead(room) {
+    return Math.max(Number(localStorage.getItem(chatLrKey(room))) || 0, Number(chatState.remoteReads[room]) || 0);
+}
+function hasChatLastRead(room) { return localStorage.getItem(chatLrKey(room)) !== null || !!chatState.remoteReads[room]; }
+function setChatLastRead(room, ts, localOnly) {
+    if (!ts || ts <= getChatLastRead(room)) return;
+    localStorage.setItem(chatLrKey(room), String(ts));
+    const role = chatMyRole();
+    if (!localOnly && window.db && (role === 'p1' || role === 'p2')) window.db.ref(`chatReads/${role}/${room}`).set(ts);
+}
+function chatLatestTs(room) { const l = chatState.cache[room]; return l.length ? (l[l.length - 1].timestamp || 0) : 0; }
+
+function maybeInitChatBaselines() {
+    if (!chatState.remoteReadsLoaded) return;
+    CHAT_REMOTE_ROOMS.forEach(room => {
+        if (chatState.ready[room] && !hasChatLastRead(room)) setChatLastRead(room, chatLatestTs(room) || Date.now(), true);
+    });
 }
 
-window.clearLocalChat = function() {
-    if (!isLocalRoom(window.currentChatRoom)) return;
-    if (!confirm('Clear local notes?')) return;
-
-    clearLocalChatMessages();
-    renderAllMessages({});
-};
-
-function autoResizeChatInput() {
-    const input = document.getElementById('chat-input');
-    if (!input) return;
-    if (input.tagName !== 'TEXTAREA') return;
-
-    input.style.height = '40px';
-    input.style.height = Math.min(input.scrollHeight, 140) + 'px';
-}
-
-function updateChatRoomUI() {
-    const clearBtn = document.getElementById('chat-local-clear');
-    const input = document.getElementById('chat-input');
-
-    const local = isLocalRoom(window.currentChatRoom);
-
-    if (clearBtn) {
-        clearBtn.style.display = local ? 'flex' : 'none';
+function subscribeChatReads() {
+    if (chatState.remoteReadsRef) { chatState.remoteReadsRef.off(); chatState.remoteReadsRef = null; }
+    chatState.remoteReads = {};
+    const role = chatMyRole();
+    chatState.remoteReadsRole = role;
+    if (!window.db || (role !== 'p1' && role !== 'p2')) {
+        chatState.remoteReadsLoaded = true;
+        maybeInitChatBaselines();
+        updateChatBadges();
+        return;
     }
-
-    if (input) {
-        input.placeholder = local
-            ? 'Write a private note...'
-            : `Message ${getChatRoomLabel(window.currentChatRoom)}...`;
-    }
-
-    autoResizeChatInput();
+    chatState.remoteReadsLoaded = false;
+    chatState.remoteReadsRef = window.db.ref('chatReads/' + role);
+    chatState.remoteReadsRef.on('value', snap => {
+        chatState.remoteReads = snap.val() || {};
+        chatState.remoteReadsLoaded = true;
+        maybeInitChatBaselines();
+        updateChatBadges();
+    });
 }
 
-window.switchChatRoom = function(room) {
-    subscribeToChatRoom(room);
-};
+function isOwnMessage(msg) {
+    if (!msg) return false;
+    if (msg.localOnly) return true;
+    const role = chatMyRole();
+    if (msg.role && role !== 'spectator') return msg.role === role;
+    if (msg.senderId) return msg.senderId === chatSenderKey() || (role !== 'spectator' && String(msg.senderId).endsWith('::' + role));
+    if (role === 'spectator') return false;
+    return String(msg.name || '').trim().toUpperCase() === chatNameForRole(role).trim().toUpperCase();
+}
+
+function chatUnreadCount(room) {
+    if (isLocalRoom(room)) return 0;
+    const lr = getChatLastRead(room);
+    let n = 0;
+    chatState.cache[room].forEach(m => { if ((m.timestamp || 0) > lr && !isOwnMessage(m)) n++; });
+    return n;
+}
+
+function isChatVisible() { return window.isChatOpen && document.visibilityState === 'visible'; }
+
+function markChatRead(room) {
+    if (isLocalRoom(room)) return;
+    setChatLastRead(room, chatLatestTs(room));
+    updateChatBadges();
+}
+
+function setChatBadge(el, n) {
+    if (!el) return;
+    const was = Number(el.dataset.n || 0);
+    el.dataset.n = n;
+    el.textContent = n > 99 ? '99+' : String(n);
+    el.classList.toggle('show', n > 0);
+    if (n > was) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+}
+
+function updateChatBadges() {
+    let total = 0;
+    CHAT_REMOTE_ROOMS.forEach(room => {
+        const n = chatUnreadCount(room);
+        total += n;
+        const hide = room === window.currentChatRoom && isChatVisible();
+        setChatBadge(document.querySelector(`.chat-tab-badge[data-badge-room="${room}"]`), hide ? 0 : n);
+    });
+    const shownTotal = isChatVisible() ? 0 : total;
+    setChatBadge(document.getElementById('chat-unread-badge'), shownTotal);
+    document.title = shownTotal > 0 ? `(${shownTotal}) ${chatState.baseTitle}` : chatState.baseTitle;
+}
+
+/* -------------------------------------------------- rooms */
+window.switchChatRoom = function(room) { subscribeToChatRoom(room); };
 
 function subscribeToChatRoom(room) {
     const safeRoom = CHAT_ROOMS[room] ? room : 'general';
     window.currentChatRoom = safeRoom;
     localStorage.setItem('chatRoom', safeRoom);
-
-    if (window.chatRoomRef) {
-        window.chatRoomRef.off();
-        window.chatRoomRef = null;
-    }
-
+    chatState.newMarker[safeRoom] = getChatLastRead(safeRoom);
+    if (isLocalRoom(safeRoom)) chatState.cache.local = getLocalChatMessages();
     syncChatTabs();
-    updateChatRoomUI();
-
-    if (isLocalRoom(safeRoom)) {
-        const localMsgs = getLocalChatMessages();
-        const fakeMap = {};
-        localMsgs.forEach((msg, i) => {
-            fakeMap['local_' + i] = msg;
-        });
-        renderAllMessages(fakeMap);
-        return;
-    }
-
-    if (!window.db) return;
-
-    window.chatRoomRef = window.db.ref(getChatPath(safeRoom));
-    window.chatRoomRef.limitToLast(100).on('value', snap => {
-        const data = snap.val() || {};
-        renderAllMessages(data);
-    });
+    renderChat({ forceBottom: true, jumpToNew: true });
+    if (isChatVisible()) markChatRead(safeRoom);
 }
 
 function syncChatTabs() {
@@ -168,262 +291,338 @@ function syncChatTabs() {
         btn.classList.toggle('active', btn.dataset.room === window.currentChatRoom);
     });
     updateChatRoomUI();
+    updateChatBadges();
 }
 
-function applyChatMessageFont(px) {
-    const win = document.getElementById('chat-window');
-    const clamped = Math.max(12, Math.min(22, px));
-
-    window.chatMessageFontPx = clamped;
-    localStorage.setItem('chatMessageFontPx', String(clamped));
-
-    if (win) {
-        win.style.setProperty('--chat-message-size', `${clamped}px`);
+function updateChatRoomUI() {
+    const input = document.getElementById('chat-input');
+    if (input) {
+        input.placeholder = isLocalRoom(window.currentChatRoom)
+            ? 'Write a private note (only in this browser)…'
+            : `Message ${getChatRoomLabel(window.currentChatRoom)}…`;
     }
+    autoResizeChatInput();
 }
 
-window.zoomChatFont = function(step) {
-    const delta = step > 0 ? 1 : -1;
-    applyChatMessageFont(window.chatMessageFontPx + delta);
-};
+/* -------------------------------------------------- rendering */
+function chatDayLabel(d) {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const day = new Date(d); day.setHours(0, 0, 0, 0);
+    const diff = Math.round((today - day) / 86400000);
+    if (diff === 0) return 'Today';
+    if (diff === 1) return 'Yesterday';
+    if (diff < 7) return d.toLocaleDateString([], { weekday: 'long' });
+    return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: today.getFullYear() === day.getFullYear() ? undefined : 'numeric' });
+}
+
+function formatChatTime(timestamp) {
+    return timestamp ? new Date(timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+}
+
+function chatLinkify(escaped) {
+    return escaped.replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+}
+
+function chatSenderOf(m) {
+    if (m.localOnly) return { id: 'local', name: 'Note', color: 'var(--accent)' };
+    if (m.role === 'p1' || m.role === 'p2') return { id: m.role, name: chatNameForRole(m.role), color: chatColorForRole(m.role) };
+    return { id: m.senderId || m.name || 'guest', name: m.name || 'Guest', color: chatSafeColor(m.color, '#bbbbbb') };
+}
 
 function renderEmptyState() {
     const out = document.getElementById('chat-output');
     if (!out) return;
-
-    const roomLabel = getChatRoomLabel(window.currentChatRoom);
-    const text = isLocalRoom(window.currentChatRoom)
-        ? `No notes in ${roomLabel} yet.`
-        : `No messages in ${roomLabel} yet.`;
-
-    out.innerHTML = `<div class="chat-empty">${text}</div>`;
+    const local = isLocalRoom(window.currentChatRoom);
+    out.innerHTML = `<div class="chat-empty"><i class="fas ${local ? 'fa-lock' : 'fa-comments'}"></i>${
+        local ? 'No notes yet.<br>Notes here stay in this browser only.' : `No messages in ${escapeHtml(getChatRoomLabel(window.currentChatRoom))} yet.`}</div>`;
 }
 
-function formatChatTime(timestamp) {
-    if (!timestamp) return '';
-
-    const d = new Date(timestamp);
-    return d.toLocaleString([], {
-        month: 'short',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit'
-    });
-}
-
-function escapeHtml(str) {
-    return String(str).replace(/[&<>"']/g, function(m) {
-        return ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#039;'
-        })[m];
-    });
-}
-
-function getCurrentUserInfo() {
-    let name = "Guest";
-    let color = "#ffffff";
-
-    if (document.getElementById('st-p1-name') && window.myRole === 'p1') {
-        name = document.getElementById('st-p1-name').value || "Player 1";
-        color = document.getElementById('st-p1-color').value || "#ff4444";
-    } else if (document.getElementById('st-p2-name') && window.myRole === 'p2') {
-        name = document.getElementById('st-p2-name').value || "Player 2";
-        color = document.getElementById('st-p2-color').value || "#4488ff";
-    } else {
-        name = "Spectator";
-        color = "#999999";
-    }
-
-    return { name, color };
-}
-
-function isOwnMessage(msg) {
-    const me = getCurrentUserInfo();
-    return msg && msg.name === me.name;
-}
-
-function renderAllMessages(data) {
+function renderChat(opts = {}) {
     const out = document.getElementById('chat-output');
+    const jump = document.getElementById('chat-jump');
     if (!out) return;
 
-    const entries = Object.values(data)
-        .filter(msg => msg && msg.text)
-        .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+    const room = window.currentChatRoom;
+    const list = chatState.cache[room] || [];
+    const roomChanged = out.dataset.room !== room;
+    const prevMax = roomChanged ? Infinity : (Number(out.dataset.maxTs) || 0);
+    const wasAtBottom = chatState.atBottom;
+    out.dataset.room = room;
 
-    if (entries.length === 0) {
+    if (!list.length) {
         renderEmptyState();
+        out.dataset.maxTs = 0;
+        if (jump) jump.classList.remove('show');
         return;
     }
 
-    out.innerHTML = entries.map(msg => buildMessageHTML(msg)).join('');
-    out.scrollTop = out.scrollHeight;
-}
+    const marker = chatState.newMarker[room];
+    let html = '', lastDay = '', prev = null, markerDone = false, maxTs = 0, newFromOthers = 0;
 
-function buildMessageHTML(msg) {
-    const local = !!msg.localOnly;
-    const own = local ? true : isOwnMessage(msg);
-    const rowClass = own ? 'self' : 'other';
-    const extraClass = local ? ' local-note' : '';
-    const safeName = escapeHtml(local ? 'Local' : (msg.name || 'Guest'));
-    const safeText = escapeHtml(msg.text || '');
-    const timeText = formatChatTime(msg.timestamp);
-    const nameColor = local ? 'var(--accent)' : (msg.color || '#fff');
+    list.forEach(m => {
+        const ts = m.timestamp || 0;
+        maxTs = Math.max(maxTs, ts);
+        const d = new Date(ts);
+        const day = d.toDateString();
+        if (day !== lastDay) { html += `<div class="chat-day">${escapeHtml(chatDayLabel(d))}</div>`; lastDay = day; prev = null; }
 
-    return `
-        <div class="chat-row ${rowClass}${extraClass}">
-            <div class="chat-meta">
-                <span class="chat-name" style="color:${nameColor}">${safeName}</span>
-                <span class="chat-time">${timeText}</span>
-            </div>
-            <div class="chat-bubble">${safeText}</div>
-        </div>
-    `;
-}
-
-window.toggleChat = function() {
-    const win = document.getElementById('chat-window');
-    if (!win) return;
-
-    window.isChatOpen = !window.isChatOpen;
-
-    if (window.isChatOpen) {
-        win.style.display = 'flex';
-
-        if (win.style.top === '' || win.style.left === '') {
-            win.style.top = '90px';
-            win.style.left = '90px';
+        const own = isOwnMessage(m);
+        if (!markerDone && marker != null && ts > marker && !own) {
+            html += `<div class="chat-new-divider">New messages</div>`;
+            markerDone = true; prev = null;
         }
+        if (ts > prevMax && !own) newFromOthers++;
 
-        syncChatTabs();
-        updateChatRoomUI();
-        autoResizeChatInput();
+        const s = chatSenderOf(m);
+        const grouped = prev && prev.id === s.id && (ts - prev.ts) < 5 * 60 * 1000;
+        const fullTime = ts ? d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 
-        setTimeout(() => {
-            const out = document.getElementById('chat-output');
-            if (out) out.scrollTop = out.scrollHeight;
-        }, 50);
-    } else {
-        win.style.display = 'none';
+        html += `
+            <div class="chat-row ${own ? 'self' : 'other'}${grouped ? ' grouped' : ''}${m.localOnly ? ' local-note' : ''}${ts > prevMax ? ' fresh' : ''}">
+                ${grouped ? '' : `<div class="chat-meta">${own && !m.localOnly ? '' : `<span class="chat-name" style="color:${s.color}">${escapeHtml(s.name)}</span>`}<span class="chat-time">${escapeHtml(formatChatTime(ts))}</span></div>`}
+                <div class="chat-bubble" title="${escapeHtml(fullTime)}">${chatLinkify(escapeHtml(m.text))}</div>
+            </div>`;
+        prev = { id: s.id, ts };
+    });
+
+    out.innerHTML = html;
+    out.dataset.maxTs = maxTs;
+
+    const lastOwn = isOwnMessage(list[list.length - 1]) && maxTs > prevMax;
+    if (opts.forceBottom || roomChanged || wasAtBottom || lastOwn) {
+        const divider = opts.jumpToNew ? out.querySelector('.chat-new-divider') : null;
+        if (divider && divider.offsetTop < out.scrollHeight - out.clientHeight) {
+            out.scrollTop = Math.max(0, divider.offsetTop - 40);
+            updateChatAtBottom();
+        } else {
+            scrollChatToBottom();
+        }
+    } else if (newFromOthers > 0 && jump) {
+        jump.querySelector('span').textContent = `${newFromOthers} new message${newFromOthers === 1 ? '' : 's'}`;
+        jump.classList.add('show');
     }
+}
+
+// Older callers
+function renderAllMessages() { renderChat(); }
+
+function updateChatAtBottom() {
+    const out = document.getElementById('chat-output');
+    if (!out) return;
+    chatState.atBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 60;
+    if (chatState.atBottom) document.getElementById('chat-jump')?.classList.remove('show');
+}
+
+window.scrollChatToBottom = function(smooth) {
+    const out = document.getElementById('chat-output');
+    if (!out) return;
+    out.scrollTo({ top: out.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+    chatState.atBottom = true;
+    document.getElementById('chat-jump')?.classList.remove('show');
 };
+
+/* -------------------------------------------------- compose */
+function autoResizeChatInput() {
+    const input = document.getElementById('chat-input');
+    if (!input || input.tagName !== 'TEXTAREA' || !input.offsetParent) return;
+    input.style.height = '42px';
+    input.style.height = Math.min(input.scrollHeight, 160) + 'px';
+    input.style.overflowY = input.scrollHeight > 160 ? 'auto' : 'hidden';
+}
+
+function updateChatComposeState() {
+    const input = document.getElementById('chat-input');
+    const btn = document.getElementById('chat-send-btn');
+    const count = document.getElementById('chat-char-count');
+    if (!input) return;
+    const len = input.value.length;
+    if (btn) btn.disabled = input.value.trim().length === 0 || len > CHAT_MAX_LEN;
+    if (count) {
+        count.textContent = len > CHAT_MAX_LEN - 300 ? `${len}/${CHAT_MAX_LEN}` : '';
+        count.classList.toggle('over', len > CHAT_MAX_LEN);
+    }
+}
+
+function getCurrentUserInfo() {
+    const role = chatMyRole();
+    if (role === 'p1') return { name: chatNameForRole('p1'), color: document.getElementById('st-p1-color')?.value || '#ff4444' };
+    if (role === 'p2') return { name: chatNameForRole('p2'), color: document.getElementById('st-p2-color')?.value || '#4488ff' };
+    return { name: 'Spectator', color: '#999999' };
+}
 
 window.sendMessage = function() {
     const input = document.getElementById('chat-input');
     if (!input) return;
-
     const text = input.value.replace(/\r/g, '').trim();
-    if (!text) return;
+    if (!text || text.length > CHAT_MAX_LEN) return;
 
-    if (isLocalRoom(window.currentChatRoom)) {
+    const room = window.currentChatRoom;
+    if (isLocalRoom(room)) {
         const notes = getLocalChatMessages();
-        notes.push({
-            name: 'Local',
-            color: '#ffffff',
-            text: text,
-            timestamp: Date.now(),
-            localOnly: true
-        });
-        setLocalChatMessages(notes);
-
-        const fakeMap = {};
-        getLocalChatMessages().forEach((msg, i) => {
-            fakeMap['local_' + i] = msg;
-        });
-        renderAllMessages(fakeMap);
+        notes.push({ name: 'Local', text, timestamp: Date.now(), localOnly: true });
+        try {
+            setLocalChatMessages(notes);
+        } catch (e) {
+            alert('Browser storage is full, note not saved.');
+            return;
+        }
+        chatState.cache.local = notes;
+        chatState.newMarker.local = null;
+        renderChat({ forceBottom: true });
     } else {
         const user = getCurrentUserInfo();
-
-        const payload = {
-            name: user.name,
-            color: user.color,
-            text,
-            timestamp: Date.now()
-        };
-
+        chatState.newMarker[room] = null;
+        chatState.atBottom = true;
         if (window.db) {
-            window.db.ref(getChatPath(window.currentChatRoom)).push(payload);
+            window.db.ref(getChatPath(room)).push({
+                name: user.name,
+                color: user.color,
+                text,
+                timestamp: Date.now(),
+                senderId: chatSenderKey(),
+                role: chatMyRole(),
+                device: 'desktop'
+            });
         }
     }
 
-    input.value = "";
+    input.value = '';
     autoResizeChatInput();
+    updateChatComposeState();
+    input.focus();
 };
 
-/* --- 30 DAY CLEANUP --- */
-function runChatCleanup() {
-    if (window.chatCleanupRan || !window.db) return;
-    window.chatCleanupRan = true;
-
-    ['chat', 'chatRooms/improvements'].forEach(cleanupChatPath);
+/* -------------------------------------------------- font zoom */
+function applyChatMessageFont(px) {
+    const win = document.getElementById('chat-window');
+    const clamped = Math.max(12, Math.min(22, px));
+    window.chatMessageFontPx = clamped;
+    localStorage.setItem('chatMessageFontPx', String(clamped));
+    if (win) win.style.setProperty('--chat-message-size', `${clamped}px`);
 }
 
-function cleanupChatPath(path) {
-    const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
-    const cutoff = Date.now() - THIRTY_DAYS;
+window.zoomChatFont = function(step) {
+    applyChatMessageFont(window.chatMessageFontPx + (step > 0 ? 1 : -1));
+};
 
-    window.db.ref(path).once('value').then(snap => {
-        const data = snap.val() || {};
-        const updates = {};
+/* -------------------------------------------------- open / close */
+window.toggleChat = function(force) {
+    const win = document.getElementById('chat-window');
+    if (!win) return;
 
-        Object.keys(data).forEach(key => {
-            const msg = data[key];
-            if (!msg || !msg.timestamp || msg.timestamp < cutoff) {
-                updates[key] = null;
-            }
-        });
+    window.isChatOpen = typeof force === 'boolean' ? force : !window.isChatOpen;
 
-        if (Object.keys(updates).length > 0) {
-            window.db.ref(path).update(updates);
-        }
-    }).catch(err => {
-        console.log('Chat cleanup error:', err);
-    });
+    if (window.isChatOpen) {
+        win.style.display = 'flex';
+        restoreChatRect();
+        chatState.newMarker[window.currentChatRoom] = getChatLastRead(window.currentChatRoom);
+        syncChatTabs();
+        autoResizeChatInput();
+        renderChat({ forceBottom: true, jumpToNew: true });
+        markChatRead(window.currentChatRoom);
+        setTimeout(() => document.getElementById('chat-input')?.focus(), 30);
+    } else {
+        win.style.display = 'none';
+        updateChatBadges();
+    }
+};
+
+/* -------------------------------------------------- window size + position (remembered) */
+function readChatRect() {
+    try { return JSON.parse(localStorage.getItem(CHAT_RECT_KEY) || 'null'); } catch (e) { return null; }
 }
 
-/* --- DRAGGABLE WINDOW --- */
+function saveChatRect() {
+    const win = document.getElementById('chat-window');
+    if (!win || win.style.display === 'none') return;
+    localStorage.setItem(CHAT_RECT_KEY, JSON.stringify({
+        left: win.offsetLeft, top: win.offsetTop, width: win.offsetWidth, height: win.offsetHeight
+    }));
+}
+
+function restoreChatRect() {
+    const win = document.getElementById('chat-window');
+    if (!win) return;
+    const r = readChatRect();
+    const w = r?.width || CHAT_DEFAULT_SIZE.width;
+    const h = r?.height || CHAT_DEFAULT_SIZE.height;
+    win.style.width = w + 'px';
+    win.style.height = h + 'px';
+    win.style.left = (r ? r.left : window.innerWidth - w - 24) + 'px';
+    win.style.top = (r ? r.top : 90) + 'px';
+    clampChatWindow(false);
+}
+
+function clampChatWindow(save) {
+    const win = document.getElementById('chat-window');
+    if (!win) return;
+    const maxW = window.innerWidth - 16, maxH = window.innerHeight - 16;
+    if (win.offsetWidth > maxW) win.style.width = maxW + 'px';
+    if (win.offsetHeight > maxH) win.style.height = maxH + 'px';
+    const left = Math.max(8, Math.min(win.offsetLeft, window.innerWidth - win.offsetWidth - 8));
+    const top = Math.max(8, Math.min(win.offsetTop, window.innerHeight - win.offsetHeight - 8));
+    win.style.left = left + 'px';
+    win.style.top = top + 'px';
+    if (save) saveChatRect();
+}
+
+window.resetChatWindow = function() {
+    localStorage.removeItem(CHAT_RECT_KEY);
+    restoreChatRect();
+    saveChatRect();
+    scrollChatToBottom();
+};
+
 function initDraggableChat() {
     const win = document.getElementById('chat-window');
     const header = document.getElementById('chat-header');
-
     if (!win || !header) return;
 
-    let isDragging = false;
-    let offsetX = 0;
-    let offsetY = 0;
+    let dragging = false, offsetX = 0, offsetY = 0;
 
-    header.addEventListener('mousedown', (e) => {
-        if (e.target.closest('.chat-room-tab, .chat-header-actions, .chat-close, .chat-local-clear')) {
-    return;
-}
-
-        isDragging = true;
+    header.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
+        if (e.target.closest('button, .chat-room-tab, .chat-header-actions, .chat-close')) return;
+        dragging = true;
         offsetX = e.clientX - win.offsetLeft;
         offsetY = e.clientY - win.offsetTop;
         win.classList.add('dragging');
+        header.setPointerCapture(e.pointerId);
     });
 
-    document.addEventListener('mousemove', (e) => {
-        if (!isDragging) return;
-
-        let nextLeft = e.clientX - offsetX;
-        let nextTop = e.clientY - offsetY;
-
-        const maxLeft = window.innerWidth - win.offsetWidth;
-        const maxTop = window.innerHeight - win.offsetHeight;
-
-        nextLeft = Math.max(0, Math.min(nextLeft, maxLeft));
-        nextTop = Math.max(0, Math.min(nextTop, maxTop));
-
-        win.style.left = nextLeft + 'px';
-        win.style.top = nextTop + 'px';
+    header.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const left = Math.max(0, Math.min(e.clientX - offsetX, window.innerWidth - win.offsetWidth));
+        const top = Math.max(0, Math.min(e.clientY - offsetY, window.innerHeight - win.offsetHeight));
+        win.style.left = left + 'px';
+        win.style.top = top + 'px';
     });
 
-    document.addEventListener('mouseup', () => {
-        isDragging = false;
+    const stop = () => {
+        if (!dragging) return;
+        dragging = false;
         win.classList.remove('dragging');
+        saveChatRect();
+    };
+    header.addEventListener('pointerup', stop);
+    header.addEventListener('pointercancel', stop);
+
+    header.addEventListener('dblclick', e => {
+        if (e.target.closest('button')) return;
+        resetChatWindow();
     });
+
+    // Corner resize (CSS resize: both) -> remember the size
+    if ('ResizeObserver' in window) {
+        let t;
+        new ResizeObserver(() => {
+            clearTimeout(t);
+            t = setTimeout(() => {
+                if (window.isChatOpen) {
+                    saveChatRect();
+                    if (chatState.atBottom) scrollChatToBottom();
+                }
+            }, 150);
+        }).observe(win);
+    }
 }
