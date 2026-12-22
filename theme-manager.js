@@ -41,9 +41,27 @@ window.toggleParty = function() {
     window.db.ref('theme/mode').set(next);
 };
 
+// Settings color picker writes here (single source of truth: /theme)
+window.setThemeColor = function(color) {
+    if (!color) return;
+    window.db.ref('theme').set({ color: color, mode: 'static' });
+};
+
 window.db.ref('theme').on('value', snap => {
+    // One-time migration: seed /theme from the old config/theme value if /theme is empty
+    if (!snap.exists()) {
+        window.db.ref('config/theme').once('value').then(old => {
+            if (old.val()) window.db.ref('theme').transaction(cur => cur || { color: old.val(), mode: 'static' });
+        });
+    }
+
     const t = snap.val() || { color: '#00ff9d', mode: 'static' };
+    t.color = t.color || '#00ff9d';
+    t.mode = t.mode || 'static';
     currentThemeMode = t.mode;
+
+    const picker = document.getElementById('st-theme-color');
+    if (picker && /^#[0-9a-f]{6}$/i.test(t.color)) picker.value = t.color;
 
     const partyBtn = document.querySelector('.theme-party-btn');
     const colorBtn = document.querySelector('.theme-color-btn');

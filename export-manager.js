@@ -1,6 +1,44 @@
 /* export-manager.js */
 /* Handles fetching data and generating the Showdown export text */
 
+// Maps both Showdown-style keys (atk/def/spa/spd/spe) and calc setdex keys (at/df/sa/sd/sp)
+const EXPORT_STAT_LABELS = {
+    hp: 'HP',
+    atk: 'Atk', at: 'Atk',
+    def: 'Def', df: 'Def',
+    spa: 'SpA', sa: 'SpA',
+    spd: 'SpD', sd: 'SpD',
+    spe: 'Spe', sp: 'Spe'
+};
+
+// Set fields can be arrays of alternatives; take the first one
+function exportFirstOption(v) {
+    return Array.isArray(v) ? exportFirstOption(v[0]) : v;
+}
+
+// Shown when the clipboard API refuses (e.g. Safari after the slow setdex fetch)
+window.showCopyFallback = function(text) {
+    let wrap = document.getElementById('copy-fallback');
+    if (wrap) wrap.remove();
+
+    wrap = document.createElement('div');
+    wrap.id = 'copy-fallback';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;';
+    wrap.innerHTML = `
+        <div style="background:#111;border:1px solid #444;border-radius:10px;padding:14px;width:min(560px,92vw);display:flex;flex-direction:column;gap:10px;font-family:'Segoe UI',sans-serif;color:#ddd;">
+            <div style="font-weight:700;">Clipboard blocked, press Ctrl+C / Cmd+C to copy</div>
+            <textarea readonly style="width:100%;height:320px;background:#000;color:#eee;border:1px solid #333;border-radius:6px;padding:8px;font-family:monospace;font-size:12px;"></textarea>
+            <button type="button" style="align-self:flex-end;padding:6px 14px;border-radius:6px;border:1px solid #555;background:#222;color:#fff;cursor:pointer;">Close</button>
+        </div>`;
+    const ta = wrap.querySelector('textarea');
+    ta.value = text;
+    wrap.querySelector('button').onclick = () => wrap.remove();
+    wrap.addEventListener('click', e => { if (e.target === wrap) wrap.remove(); });
+    document.body.appendChild(wrap);
+    ta.focus();
+    ta.select();
+};
+
 window.exportTeam = async function(side) {
     var btn = document.getElementById('export-' + side);
     var originalIcon = '<i class="fas fa-file-export"></i> Export Team';
@@ -85,23 +123,30 @@ window.exportTeam = async function(side) {
 
         // Build String
         if (set) {
-            let item = isMega && megaStone ? megaStone : (set.item || 'Leftovers');
+            let setItem = exportFirstOption(set.item);
+            let setAbility = exportFirstOption(set.ability);
+            let setNature = exportFirstOption(set.nature);
+            let setTera = exportFirstOption(set.teraType);
+            let setEvs = exportFirstOption(set.evs);
+
+            let item = isMega && megaStone ? megaStone : (setItem || 'Leftovers');
             exportText += `${baseName} @ ${item}\n`;
-            if(set.ability) exportText += `Ability: ${set.ability}\n`;
+            if(setAbility) exportText += `Ability: ${setAbility}\n`;
             if(set.level && set.level != 100) exportText += `Level: ${set.level}\n`;
-            if(set.teraType && !isMega) exportText += `Tera Type: ${set.teraType}\n`;
-            if(set.evs) {
-                if(typeof set.evs === 'string') exportText += `EVs: ${set.evs}\n`;
+            if(setTera && !isMega) exportText += `Tera Type: ${setTera}\n`;
+            if(setEvs) {
+                if(typeof setEvs === 'string') exportText += `EVs: ${setEvs}\n`;
                 else {
                     let evList = [];
-                    for (const [stat, val] of Object.entries(set.evs)) {
-                        if(val > 0) evList.push(`${val} ${stat.replace('spa','SpA').replace('spd','SpD').replace('spe','Spe').replace('atk','Atk').replace('def','Def').replace('hp','HP')}`);
+                    for (const [stat, val] of Object.entries(setEvs)) {
+                        const label = EXPORT_STAT_LABELS[String(stat).toLowerCase()];
+                        if(val > 0 && label) evList.push(`${val} ${label}`);
                     }
                     if(evList.length > 0) exportText += `EVs: ${evList.join(' / ')}\n`;
                 }
             }
-            if(set.nature) exportText += `${set.nature} Nature\n`;
-            if(set.moves) set.moves.forEach(m => exportText += `- ${m}\n`);
+            if(setNature) exportText += `${setNature} Nature\n`;
+            if(set.moves) set.moves.map(exportFirstOption).filter(Boolean).forEach(m => exportText += `- ${m}\n`);
             exportText += `\n`;
         } else {
             // FALLBACK API FETCH
@@ -123,22 +168,50 @@ window.exportTeam = async function(side) {
                     else if (stats['speed'] > 130) smartItem = 'Focus Sash';
                     else smartItem = 'Heavy-Duty Boots';
                 }
-                const natureMap = { 'attack':'Adamant', 'defense':'Impish', 'special-attack':'Modest', 'special-defense':'Calm', 'speed':'Jolly' };
-                let natureStat = isFast ? 'speed' : (isAttacker ? 'attack' : 'special-attack');
-                if (isBulky && !isAttacker) natureStat = 'special-defense'; 
-                if (isBulky && isAttacker) natureStat = 'attack'; 
-                let nature = natureMap[natureStat] || 'Serious';
-                let levelMoves = data.moves.filter(m => m.version_group_details.some(d => d.move_learn_method.name === 'level-up'));
-                let moves = levelMoves.slice(-4).map(m => m.move.name.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '));
+                // Defensive stat to invest in when bulky
+                let bulkStat = (stats['defense'] > stats['special-defense']) ? 'Def' : 'SpD';
+
+                // Nature: fast special attackers get Timid (Jolly lowered their SpA before)
+                let nature;
+                if (isBulky) nature = isAttacker ? 'Adamant' : (bulkStat === 'Def' ? 'Bold' : 'Calm');
+                else if (isFast) nature = isAttacker ? 'Jolly' : 'Timid';
+                else nature = isAttacker ? 'Adamant' : 'Modest';
+
+                // Moves: prefer the newest game's level-up list so moves are legal in current gens
+                const VG_PRIORITY = ['scarlet-violet', 'sword-shield', 'ultra-sun-ultra-moon', 'sun-moon'];
+                let moves = [];
+                for (const vg of VG_PRIORITY) {
+                    let learned = [];
+                    data.moves.forEach(m => {
+                        m.version_group_details.forEach(d => {
+                            if (d.version_group.name === vg && d.move_learn_method.name === 'level-up') {
+                                learned.push({ name: m.move.name, lvl: d.level_learned_at });
+                            }
+                        });
+                    });
+                    if (learned.length > 0) {
+                        learned.sort((a, b) => a.lvl - b.lvl);
+                        moves = learned.slice(-4).map(x => x.name);
+                        break;
+                    }
+                }
+                if (moves.length === 0) {
+                    let levelMoves = data.moves.filter(m => m.version_group_details.some(d => d.move_learn_method.name === 'level-up'));
+                    moves = levelMoves.slice(-4).map(m => m.move.name);
+                }
+                moves = moves.map(n => n.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '));
 
                 exportText += `${baseName} @ ${smartItem}\n`;
                 let abil = data.abilities[0].ability.name.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
                 exportText += `Ability: ${abil}\n`;
                 exportText += `${nature} Nature\n`;
-                let evStat1 = isFast ? 'Spe' : 'HP';
-                let evStat2 = isAttacker ? 'Atk' : 'SpA';
-                if(isBulky) { evStat1 = 'HP'; evStat2 = (stats['defense'] > stats['special-defense']) ? 'Def' : 'SpD'; }
-                exportText += `EVs: 252 ${evStat1} / 252 ${evStat2} / 4 SpD\n`;
+                // EVs: never list the same stat twice (bulky SpD used to give "252 SpD / 4 SpD")
+                let offStat = isAttacker ? 'Atk' : 'SpA';
+                let evLine;
+                if (isBulky) evLine = `252 HP / 252 ${bulkStat} / 4 ${bulkStat === 'Def' ? 'SpD' : 'Def'}`;
+                else if (isFast) evLine = `252 ${offStat} / 4 SpD / 252 Spe`;
+                else evLine = `252 HP / 252 ${offStat} / 4 SpD`;
+                exportText += `EVs: ${evLine}\n`;
                 if(moves.length > 0) moves.forEach(m => exportText += `- ${m}\n`);
                 else exportText += `- Tackle\n`;
                 exportText += `\n`;
@@ -146,9 +219,13 @@ window.exportTeam = async function(side) {
         }
     }
     
-    // Copy to clipboard
+    // Copy to clipboard (button always resets, and you still get the text if the clipboard is blocked)
     navigator.clipboard.writeText(exportText).then(function() {
         btn.innerHTML = '<i class="fas fa-check" style="color:#0f0"></i> Copied!';
         setTimeout(() => { btn.innerHTML = originalIcon; }, 2000);
+    }).catch(function(err) {
+        console.warn('Clipboard write failed', err);
+        btn.innerHTML = originalIcon;
+        window.showCopyFallback(exportText);
     });
 };
