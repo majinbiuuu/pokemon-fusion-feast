@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Season 3 - Fusion Feast</title>
+  <title>Season 3.5 - Fusion Feast</title>
 
   <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@400;600;800;900&display=swap" rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
@@ -30,29 +30,39 @@
 
   <!-- SETTINGS MODAL -->
   <div id="settings-modal" onclick="if(event.target===this) toggleSettings()">
-    <div class="modal-box">
+    <div class="modal-box settings-v2" role="dialog" aria-modal="true" aria-labelledby="st-title">
 
-      <div class="modal-header">
-        <div class="modal-title">DASHBOARD SETTINGS</div>
+      <!-- left: navigation -->
+      <aside class="st-side">
+        <div class="st-brand">
+          <span class="logo-season">SEASON 3.5</span>
+          <span class="st-brand-title">Settings</span>
+        </div>
+        <div class="st-tabs" role="tablist">
+          <button class="st-tab active" data-tab="theme" onclick="switchSettingsTab('theme')"><i class="fas fa-palette"></i> Theme</button>
+          <button class="st-tab" data-tab="players" onclick="switchSettingsTab('players')"><i class="fas fa-users"></i> Players</button>
+          <button class="st-tab" data-tab="display" onclick="switchSettingsTab('display')"><i class="fas fa-desktop"></i> Display</button>
+          <button class="st-tab" data-tab="mascots" onclick="switchSettingsTab('mascots')"><i class="fas fa-paw"></i> Mascots</button>
+        </div>
+        <div class="st-side-foot">Fusion Feast</div>
+      </aside>
 
-        <div class="modal-actions">
+      <!-- right: content -->
+      <section class="st-main">
+        <div class="modal-header">
+          <div class="st-head-text">
+            <div class="modal-title" id="st-title">Theme</div>
+            <div class="st-sub" id="st-sub">Colours and wallpaper</div>
+          </div>
+          <div class="modal-actions">
           <div class="modal-fs-btn" onclick="toggleFullScreen()" title="Toggle Fullscreen">
             <i class="fas fa-expand" id="fs-icon"></i>
           </div>
           <div class="modal-close" onclick="toggleSettings()">&times;</div>
         </div>
-      </div>
+        </div>
 
-      <!-- SETTINGS TABS -->
-      <div class="st-tabs">
-        <button class="st-tab active" data-tab="theme" onclick="switchSettingsTab('theme')">Theme</button>
-        <button class="st-tab" data-tab="players" onclick="switchSettingsTab('players')">Players</button>
-        <button class="st-tab" data-tab="mascots" onclick="switchSettingsTab('mascots')">Mascots</button>
-      </div>
-
-      <!-- ===================== -->
-      <!-- THEME TAB (FIRST) -->
-      <!-- ===================== -->
+        <div class="st-body">
       <div class="st-panel active" id="st-panel-theme">
 
         <!-- WALLPAPER SECTION (includes Accent + Background color pickers in first tile) -->
@@ -117,9 +127,6 @@
 
       </div>
 
-      <!-- ===================== -->
-      <!-- PLAYERS TAB (SECOND) -->
-      <!-- ===================== -->
       <div class="st-panel" id="st-panel-players">
 
         <div class="section-box">
@@ -151,9 +158,39 @@
 
       </div>
 
-      <!-- ===================== -->
-      <!-- MASCOTS TAB (LAST) -->
-      <!-- ===================== -->
+      <div class="st-panel" id="st-panel-display">
+
+        <div class="section-box">
+          <div class="setting-label">Glass transparency</div>
+          <div class="st-help">How see-through the panels are. Text areas inside the tabs always stay a little darker so they are easy to read. Saved on this device.</div>
+          <div class="range-row">
+            <span class="range-end">Clear</span>
+            <input type="range" id="st-glass-alpha" class="st-range" min="20" max="85" step="1" value="52" oninput="setGlassAlpha(this.value)" aria-label="Glass transparency">
+            <span class="range-end">Solid</span>
+            <span class="range-val" id="st-glass-alpha-val">52%</span>
+          </div>
+          <div class="flex-row">
+            <button class="st-btn" type="button" onclick="setGlassAlpha(52)">Reset</button>
+          </div>
+        </div>
+
+        <div class="section-box">
+          <div class="setting-label">Chat position</div>
+          <div class="st-help">Docked chat sits between the main window and the right column. Saved on this device.</div>
+          <div class="flex-row">
+            <button class="st-btn" type="button" id="st-chat-float" onclick="setChatDock(false)"><i class="far fa-window-restore"></i> Floating</button>
+            <button class="st-btn" type="button" id="st-chat-dock" onclick="setChatDock(true)"><i class="fas fa-table-columns"></i> Docked</button>
+          </div>
+        </div>
+
+        <div class="section-box">
+          <div class="setting-label">Screen</div>
+          <div class="flex-row">
+            <button class="st-btn" type="button" onclick="toggleFullScreen()"><i class="fas fa-expand"></i> Toggle fullscreen</button>
+          </div>
+        </div>
+
+      </div>
       <div class="st-panel" id="st-panel-mascots">
 
         <div class="section-box">
@@ -166,24 +203,40 @@
 
       </div>
 
+        </div>
+      </section>
+
     </div>
   </div>
 
 
-  <!-- TOP BAR -->
-  <!-- TOP BAR -->
+  <!-- TOP BAR: row 1 = logo / live / settings, row 2 = scores / tabs / mini player -->
 <div class="top-bar">
 
-  <div class="top-left">
-    <div class="status-badge">
-      <div id="status-dot" class="status-dot active"></div>
-      <span>Live</span>
-      <div id="presence-count" class="online-count"><i class="fas fa-users" style="font-size: 11px;"></i> 0</div>
+  <div class="top-row">
+    <div class="top-logo" title="Season 3.5 - Fusion Feast">
+      <span class="logo-season">SEASON 3.5</span>
+      <span class="logo-title">FUSION FEAST</span>
+    </div>
 
-      <div class="chat-trigger" onclick="toggleChat()" title="Open Chat">
-        <i class="fas fa-comment-alt"></i>
+    <div class="top-left">
+      <div class="status-badge">
+        <div id="status-dot" class="status-dot active"></div>
+        <span>Live</span>
+        <div id="presence-count" class="online-count"><i class="fas fa-users" style="font-size: 11px;"></i> 0</div>
+
+        <div class="chat-trigger" onclick="toggleChat()" title="Open Chat">
+          <i class="fas fa-comment-alt"></i>
+        </div>
       </div>
-      <span id="chat-unread-badge" class="chat-unread-badge" onclick="toggleChat(true)" title="Unread messages"></span>
+    </div>
+
+    <div class="top-right">
+    <div class="theme-btn-group">
+      <div class="theme-gear-btn" onclick="toggleSettings()" title="Settings">
+        <i class="fas fa-cog"></i>
+      </div>
+    </div>
     </div>
   </div>
 
@@ -200,6 +253,51 @@
           </div>
         </div>
       </div>
+
+
+      <div class="top-score-box p2-win">
+        <div class="ts-row">
+          <div class="ts-name" id="disp-p2-name" style="color:var(--p2-color)">P2</div>
+          <div class="ts-score" id="score-biu">0</div>
+          <div class="ts-ctrls">
+            <div class="mini-plus" onclick="modScore('biu', 'add')">+</div>
+            <div class="mini-plus" onclick="modScore('biu', 'sub')">-</div>
+          </div>
+        </div>
+      </div>
+
+
+      <div class="tab-bar">
+        <button class="tab-btn-collapse" onclick="toggleAll()" title="Collapse/Expand Window">
+          <i class="fas fa-compress-alt" id="c-collapse-icon"></i>
+        </button>
+
+        <div class="tab track-hover" data-id="tab-battle" title="Battle" onclick="switchTab('battle', this)" style="padding:0 15px;">
+          <i class="material-icons" style=" font-size:30px;">catching_pokemon</i>
+        </div>
+
+        <div class="tab active track-hover" data-id="tab-play" title="Play" onclick="switchTab('play', this)">
+          Play
+          <div class="tab-badges"></div>
+        </div>
+        <div class="tab track-hover" data-id="tab-gen" title="Generator" onclick="switchTab('gen', this)">
+          Generator
+          <div class="tab-badges"></div>
+        </div>
+        <div class="tab track-hover" data-id="tab-music" title="Music" onclick="switchTab('music', this)">
+          Music
+          <div class="tab-badges"></div>
+        </div>
+        <div class="tab track-hover" data-id="tab-hist" title="History" onclick="switchTab('hist', this)">
+          History
+          <div class="tab-badges"></div>
+        </div>
+        <div class="tab track-hover" data-id="tab-lib" title="Library" onclick="switchTab('lib', this)">
+          Library
+          <div class="tab-badges"></div>
+        </div>
+      </div>
+
 
       <div class="np-widget">
         <img id="np-img-top" class="np-thumb-mini" src="">
@@ -223,25 +321,6 @@
         </div>
       </div>
 
-      <div class="top-score-box p2-win">
-        <div class="ts-row">
-          <div class="ts-name" id="disp-p2-name" style="color:var(--p2-color)">P2</div>
-          <div class="ts-score" id="score-biu">0</div>
-          <div class="ts-ctrls">
-            <div class="mini-plus" onclick="modScore('biu', 'add')">+</div>
-            <div class="mini-plus" onclick="modScore('biu', 'sub')">-</div>
-          </div>
-        </div>
-      </div>
-
-    </div>
-  </div>
-
-  <div class="top-right">
-    <div class="theme-btn-group">
-      <div class="theme-gear-btn" onclick="toggleSettings()" title="Settings">
-        <i class="fas fa-cog"></i>
-      </div>
     </div>
   </div>
 
@@ -268,37 +347,6 @@
     </div>
 
     <div class="col-c">
-      <div class="tab-bar">
-        <button class="tab-btn-collapse" onclick="toggleAll()" title="Collapse/Expand Window">
-          <i class="fas fa-compress-alt" id="c-collapse-icon"></i>
-        </button>
-
-        <div class="tab track-hover" data-id="tab-battle" onclick="switchTab('battle', this)" style="padding:0 15px;">
-          <i class="material-icons" style=" font-size:30px;">catching_pokemon</i>
-        </div>
-
-        <div class="tab active track-hover" data-id="tab-play" onclick="switchTab('play', this)">
-          Play
-          <div class="tab-badges"></div>
-        </div>
-        <div class="tab track-hover" data-id="tab-gen" onclick="switchTab('gen', this)">
-          Generator
-          <div class="tab-badges"></div>
-        </div>
-        <div class="tab track-hover" data-id="tab-music" onclick="switchTab('music', this)">
-          Music
-          <div class="tab-badges"></div>
-        </div>
-        <div class="tab track-hover" data-id="tab-hist" onclick="switchTab('hist', this)">
-          History
-          <div class="tab-badges"></div>
-        </div>
-        <div class="tab track-hover" data-id="tab-lib" onclick="switchTab('lib', this)">
-          Library
-          <div class="tab-badges"></div>
-        </div>
-      </div>
-
       <div id="view-battle" class="tab-content"><iframe id="frame-battle" src="battle.html" style="width:100%;height:100%;border:none;"></iframe></div>
       <div id="view-play" class="tab-content active"><iframe id="frame-play" src="play.html" style="width:100%;height:100%;border:none;"></iframe></div>
       <div id="view-gen" class="tab-content" ondragover="allowReturnDrop(event)" ondrop="returnDrop(event)">
@@ -331,37 +379,136 @@
 
 
   <!-- CHAT WINDOW -->
-  <div id="chat-window" class="chat-window" role="dialog" aria-label="Chat">
-    <div id="chat-header" class="chat-header" title="Drag to move · double-click to reset">
-      <div class="chat-room-tabs">
-        <button type="button" class="chat-room-tab active" data-room="general" onclick="switchChatRoom('general')">General <span class="chat-tab-badge" data-badge-room="general"></span></button>
-        <button type="button" class="chat-room-tab" data-room="improvements" onclick="switchChatRoom('improvements')">Improvements <span class="chat-tab-badge" data-badge-room="improvements"></span></button>
-        <button type="button" class="chat-room-tab" data-room="local" onclick="switchChatRoom('local')"><i class="fas fa-lock"></i> Local</button>
-      </div>
+<div id="chat-window" class="chat-window">
+    <div id="chat-header" class="chat-header">
+        <div class="chat-room-tabs">
+            <button type="button" class="chat-room-tab active" data-room="general" onclick="switchChatRoom('general')">General</button>
+            <button type="button" class="chat-room-tab" data-room="improvements" onclick="switchChatRoom('improvements')">Improvements</button>
+            <button type="button" class="chat-room-tab" data-room="local" onclick="switchChatRoom('local')">Local</button>
+        </div>
 
-      <div class="chat-header-actions">
-        <button type="button" class="chat-icon-btn" onclick="zoomChatFont(-1)" title="Smaller text"><i class="fas fa-minus"></i></button>
-        <button type="button" class="chat-icon-btn" onclick="zoomChatFont(1)" title="Larger text"><i class="fas fa-plus"></i></button>
-        <button type="button" class="chat-icon-btn" onclick="resetChatWindow()" title="Reset size and position"><i class="fas fa-compress"></i></button>
-        <button type="button" class="chat-close" onclick="toggleChat(false)" title="Close">&times;</button>
-      </div>
+        <div class="chat-header-actions">
+    <button type="button" id="chat-local-clear" class="chat-icon-btn chat-local-clear" onclick="clearLocalChat()" title="Clear Local Notes" style="display:none;">
+        <i class="fas fa-trash"></i>
+    </button>
+    <button type="button" id="chat-dock-btn" class="chat-icon-btn" onclick="toggleChatDock()" title="Dock chat to the side">
+        <i class="fas fa-thumbtack"></i>
+    </button>
+    <button type="button" class="chat-icon-btn" onclick="zoomChatFont(-1)" title="Smaller">
+        <i class="fas fa-minus"></i>
+    </button>
+    <button type="button" class="chat-icon-btn" onclick="zoomChatFont(1)" title="Larger">
+        <i class="fas fa-plus"></i>
+    </button>
+    <div class="chat-close" onclick="toggleChat()">&times;</div>
+</div>
     </div>
 
     <div class="chat-content">
-      <div class="chat-output-wrap">
         <div id="chat-output" class="chat-output"></div>
-        <button type="button" id="chat-jump" class="chat-jump" onclick="scrollChatToBottom(true)"><i class="fas fa-arrow-down"></i> <span>New messages</span></button>
-      </div>
 
-      <div class="chat-input-area">
-        <div class="chat-input-row">
-          <textarea id="chat-input" class="chat-input" placeholder="Message General..." maxlength="2000" rows="1" autocomplete="off"></textarea>
-          <button type="button" id="chat-send-btn" class="chat-send-btn" onclick="sendMessage()" title="Send" disabled><i class="fas fa-paper-plane"></i></button>
+        <div class="chat-input-area">
+            <textarea id="chat-input" class="chat-input" placeholder="Type a message..." maxlength="1000" rows="1" autocomplete="off"></textarea>
+            <button class="chat-send-btn" onclick="sendMessage()">
+                <i class="fas fa-paper-plane"></i>
+            </button>
         </div>
-        <div class="chat-input-hint"><span>Enter to send &middot; Shift+Enter for a new line</span><span id="chat-char-count"></span></div>
-      </div>
     </div>
-  </div>
+</div>
 
+
+<script>
+/* ===== LAYOUT V3 (additive, safe to delete this block to roll back) =====
+   - chat dock: docked chat sits between the main window and the right column
+   - glass transparency (Settings > Display), also passed to the tab pages
+   - settings: Display tab + header title per tab                        */
+(function () {
+  function $(id) { return document.getElementById(id); }
+  function store(key, val) { try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch (e) { return null; } }
+
+  /* ---------- chat dock ---------- */
+  var home = null;
+  function isDocked() { return store('chatDocked') === '1'; }
+  function applyDock() {
+    var win = $('chat-window');
+    if (!win) return;
+    if (!home) home = { parent: win.parentNode, next: win.nextSibling };
+    var stage = document.querySelector('.stage');
+    var right = $('col-biu');
+    var docked = isDocked();
+    var open = !!window.isChatOpen;
+
+    win.classList.toggle('docked', docked);
+    if (docked && stage && right) {
+      if (win.parentNode !== stage) stage.insertBefore(win, right);
+    } else if (home.parent && win.parentNode !== home.parent) {
+      home.parent.insertBefore(win, (home.next && home.next.parentNode === home.parent) ? home.next : null);
+    }
+    if (stage) stage.classList.toggle('chat-docked', docked && open);
+    document.body.classList.toggle('chat-open', open);
+
+    var b = $('chat-dock-btn');
+    if (b) { b.title = docked ? 'Float chat (undock)' : 'Dock chat to the side'; b.classList.toggle('active', docked); }
+    var f = $('st-chat-float'), d = $('st-chat-dock');
+    if (f) f.classList.toggle('is-selected', !docked);
+    if (d) d.classList.toggle('is-selected', docked);
+  }
+  window.setChatDock = function (on) { store('chatDocked', on ? '1' : '0'); applyDock(); };
+  window.toggleChatDock = function () { window.setChatDock(!isDocked()); };
+  var origToggleChat = window.toggleChat;
+  if (typeof origToggleChat === 'function') {
+    window.toggleChat = function () {
+      var r = origToggleChat.apply(this, arguments);
+      applyDock();
+      return r;
+    };
+  }
+
+  /* ---------- glass transparency ---------- */
+  var GLASS_DEFAULT = 52;
+  function glassPct() { var v = parseInt(store('glassAlpha'), 10); return isNaN(v) ? GLASS_DEFAULT : Math.max(20, Math.min(85, v)); }
+  function applyGlassToFrame(frame, inner) {
+    try { frame.contentDocument.documentElement.style.setProperty('--gt-alpha', inner); } catch (e) {}
+  }
+  function applyGlass() {
+    var pct = glassPct();
+    var a = pct / 100;
+    var inner = Math.min(0.92, a + 0.14).toFixed(2);   /* tab content stays a bit darker for reading */
+    document.documentElement.style.setProperty('--glass-bg', 'rgba(12, 14, 18, ' + a + ')');
+    document.querySelectorAll('.tab-content iframe').forEach(function (fr) { applyGlassToFrame(fr, inner); });
+    var r = $('st-glass-alpha'), v = $('st-glass-alpha-val');
+    if (r && String(r.value) !== String(pct)) r.value = pct;
+    if (v) v.textContent = pct + '%';
+  }
+  window.setGlassAlpha = function (val) { store('glassAlpha', String(val)); applyGlass(); };
+  document.querySelectorAll('.tab-content iframe').forEach(function (fr) {
+    fr.addEventListener('load', applyGlass);
+  });
+
+  /* ---------- settings: Display tab + titles ---------- */
+  var TAB_INFO = {
+    theme:   ['Theme',   'Colours and wallpaper'],
+    players: ['Players', 'Who you are, names and colours'],
+    display: ['Display', 'Glass, chat position and screen'],
+    mascots: ['Mascots', 'Pok\u00e9mon running across the screen']
+  };
+  var origSwitch = window.switchSettingsTab;
+  window.switchSettingsTab = function (name) {
+    if (typeof origSwitch === 'function') origSwitch(name);
+    var disp = $('st-panel-display');
+    if (disp) disp.classList.toggle('active', name === 'display');
+    document.querySelectorAll('#settings-modal .st-tab').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.tab === name);
+    });
+    var info = TAB_INFO[name];
+    if (info) { if ($('st-title')) $('st-title').textContent = info[0]; if ($('st-sub')) $('st-sub').textContent = info[1]; }
+    applyGlass();
+    applyDock();
+  };
+
+  applyDock();
+  applyGlass();
+})();
+</script>
 </body>
 </html>

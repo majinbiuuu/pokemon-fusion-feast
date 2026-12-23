@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html data-page="library">
 <head>
 <meta charset="UTF-8">
 <title>Library</title>
@@ -342,6 +342,7 @@
 
   @keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 </style>
+<link rel="stylesheet" href="glass-theme.css"> <!-- glass theme (remove this line to undo) -->
 </head>
 <body>
 
@@ -1789,5 +1790,6 @@ window.toggleFixedPairLock = function(key) {
 
   initLibrary();
 </script>
+<script src="peer-presence.js"></script> <!-- other player's hover highlight -->
 </body>
 </html>
