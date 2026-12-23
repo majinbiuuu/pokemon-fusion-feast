@@ -1,0 +1,129 @@
+/* =====================================================================
+   glass-theme.css  -  shared glass look for the tab pages
+   (play, generator, battle, music, history, library)
+
+   Loaded at the end of each page's <head>, so it only overrides colours.
+   Every rule below uses :where(...) so it has the SAME strength as the
+   page's own rules: it wins over the plain dark backgrounds, but the
+   pages' own :hover / :focus / active states still work.
+
+   The main site sets --gt-alpha from Settings > Display.
+   Remove the <link> line from a page to put that page back exactly as it was.
+   ===================================================================== */
+:root {
+    --gt-alpha: 0.66;                                   /* content panels: higher = less see-through */
+    --gt-panel: rgba(16, 18, 23, var(--gt-alpha));      /* cards / boxes */
+    --gt-inner: rgba(0, 0, 0, 0.30);                    /* boxes inside cards */
+    --gt-field: rgba(0, 0, 0, 0.42);                    /* inputs, selects */
+    --gt-solid: rgba(20, 22, 28, 0.97);                 /* dropdowns, popups, modals: kept solid for reading */
+    --gt-button: rgba(255, 255, 255, 0.07);
+    --gt-border: rgba(255, 255, 255, 0.10);
+}
+
+/* ---------- shared: inputs look the same everywhere ---------- */
+:where(html[data-page]) input[type="text"],
+:where(html[data-page]) input[type="number"],
+:where(html[data-page]) input[type="search"],
+:where(html[data-page]) input:not([type]),
+:where(html[data-page]) select,
+:where(html[data-page]) textarea {
+    border-color: var(--gt-border);
+}
+
+/* ---------- peer hover highlight (battle, music, history, library) ---------- */
+:where(html[data-page="battle"], html[data-page="music"], html[data-page="history"], html[data-page="library"]) .peer-interactive {
+    outline: 2px solid var(--peer-color) !important;
+    outline-offset: 2px;
+    box-shadow: 0 0 15px var(--peer-color) !important;
+    position: relative;
+    z-index: 100;
+    transition: box-shadow 0.2s, outline-color 0.2s;
+}
+
+/* ===================== PLAY ===================== */
+html[data-page="play"] {
+    --glass-bg: var(--gt-panel);
+    --card-dark: var(--gt-inner);
+    --glass-border: var(--gt-border);
+}
+:where(html[data-page="play"]) .glass-box { box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25); }
+:where(html[data-page="play"]) .qg-btn,
+:where(html[data-page="play"]) .save-btn { background: var(--gt-button); }
+:where(html[data-page="play"]) .x3-switch-container,
+:where(html[data-page="play"]) .rec-toggle,
+:where(html[data-page="play"]) .rec-points-input,
+:where(html[data-page="play"]) .g-select,
+:where(html[data-page="play"]) .g-input,
+:where(html[data-page="play"]) .token-result-text { background: var(--gt-field); }
+:where(html[data-page="play"]) .qg-mid-divider { background: var(--gt-border); }
+
+/* ===================== GENERATOR ===================== */
+:where(html[data-page="gen"]) .control-panel { background: var(--gt-panel); border-color: var(--gt-border); }
+:where(html[data-page="gen"]) .dd-btn,
+:where(html[data-page="gen"]) .search-input,
+:where(html[data-page="gen"]) .toggle-btn,
+:where(html[data-page="gen"]) .amount-box,
+:where(html[data-page="gen"]) .nav-arrow,
+:where(html[data-page="gen"]) .local-toggle { background: var(--gt-field); }
+:where(html[data-page="gen"]) .dd-btn:hover,
+:where(html[data-page="gen"]) .nav-arrow:hover,
+:where(html[data-page="gen"]) .local-toggle:hover,
+:where(html[data-page="gen"]) .action-btn:hover { background: rgba(255, 255, 255, 0.10); }
+:where(html[data-page="gen"]) .search-input:focus { background: rgba(0, 0, 0, 0.55); }
+:where(html[data-page="gen"]) .dd-menu { background: var(--gt-solid); }
+:where(html[data-page="gen"]) .poke-card { background: rgba(14, 16, 20, 0.72); }
+
+/* ===================== BATTLE ===================== */
+html[data-page="battle"] {
+    --glass-bg: var(--gt-panel);
+    --card-deep: var(--gt-inner);
+    --glass-border: var(--gt-border);
+}
+:where(html[data-page="battle"]) .poke-input { background: var(--gt-field); }
+:where(html[data-page="battle"]) .btn-add,
+:where(html[data-page="battle"]) .btn-clear,
+:where(html[data-page="battle"]) .btn-types,
+:where(html[data-page="battle"]) .btn-import { background: var(--gt-button); }
+:where(html[data-page="battle"]) .item-chip { background: rgba(255, 255, 255, 0.06); }
+:where(html[data-page="battle"]) .form-chip { background: rgba(255, 255, 255, 0.09); }
+:where(html[data-page="battle"]) #autocomplete-list,
+:where(html[data-page="battle"]) .desc-popup,
+:where(html[data-page="battle"]) .modal-content { background: var(--gt-solid); }
+
+/* ===================== MUSIC ===================== */
+html[data-page="music"] {
+    --glass-bg: var(--gt-panel);
+    --border-c: var(--gt-border);
+}
+:where(html[data-page="music"]) .add-input:focus { background: var(--gt-field); }
+
+/* ===================== HISTORY ===================== */
+html[data-page="history"] {
+    --glass-bg: var(--gt-panel);
+    --border-color: var(--gt-border);
+}
+:where(html[data-page="history"]) .btn-add,
+:where(html[data-page="history"]) .btn-secondary,
+:where(html[data-page="history"]) .st-chip,
+:where(html[data-page="history"]) .st-scope button { background: var(--gt-field); }
+:where(html[data-page="history"]) .link-chip,
+:where(html[data-page="history"]) .m-cancel,
+:where(html[data-page="history"]) .st-wr { background: var(--gt-button); }
+:where(html[data-page="history"]) .link-chip:hover { background: rgba(255, 255, 255, 0.14); }
+:where(html[data-page="history"]) .form-in,
+:where(html[data-page="history"]) .game-select,
+:where(html[data-page="history"]) .game-input { background: var(--gt-field); }
+:where(html[data-page="history"]) .modal-box { background: var(--gt-solid); }
+
+/* ===================== LIBRARY ===================== */
+html[data-page="library"] {
+    --card-bg: var(--gt-panel);
+    --card-header-bg: rgba(255, 255, 255, 0.07);
+}
+:where(html[data-page="library"]) .lib-sidebar { background: var(--gt-panel); }
+:where(html[data-page="library"]) .lib-btn { background: var(--gt-button); }
+:where(html[data-page="library"]) .lib-btn:hover { background: rgba(255, 255, 255, 0.14); }
+:where(html[data-page="library"]) .fixed-lock-btn { background: var(--gt-button); }
+:where(html[data-page="library"]) .modal-input,
+:where(html[data-page="library"]) .fixed-select { background: var(--gt-field); }
+:where(html[data-page="library"]) .modal-box { background: var(--gt-solid); }

@@ -101,7 +101,7 @@ window.initPresenceSystem = function() {
                 }
             }
             if(data.interaction) {
-                const frames = ['frame-play', 'frame-gen', 'frame-music', 'frame-hist', 'frame-lib'];
+                const frames = ['frame-battle', 'frame-play', 'frame-gen', 'frame-music', 'frame-hist', 'frame-lib'];
                 frames.forEach(id => {
                     let el = document.getElementById(id);
                     if(el && el.contentWindow) {
