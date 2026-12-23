@@ -175,6 +175,28 @@
         </div>
 
         <div class="section-box">
+          <div class="setting-label">Text size</div>
+          <div class="st-help">Page text scales everything inside the tabs (Play, Generator, Battle, Music, History, Library). Chat text only changes the chat messages. Saved on this device.</div>
+          <div class="range-row">
+            <span class="range-end range-end-a sm">A</span>
+            <input type="range" id="st-page-zoom" class="st-range" min="85" max="130" step="5" value="100" oninput="setPageTextSize(this.value)" aria-label="Page text size">
+            <span class="range-end range-end-a lg">A</span>
+            <span class="range-val" id="st-page-zoom-val">100%</span>
+          </div>
+          <div class="range-label">Page text</div>
+          <div class="range-row">
+            <span class="range-end range-end-a sm">A</span>
+            <input type="range" id="st-chat-font" class="st-range" min="12" max="22" step="1" value="15" oninput="setChatTextSize(this.value)" aria-label="Chat text size">
+            <span class="range-end range-end-a lg">A</span>
+            <span class="range-val" id="st-chat-font-val">15px</span>
+          </div>
+          <div class="range-label">Chat text</div>
+          <div class="flex-row">
+            <button class="st-btn" type="button" onclick="setPageTextSize(100); setChatTextSize(15);">Reset</button>
+          </div>
+        </div>
+
+        <div class="section-box">
           <div class="setting-label">Chat position</div>
           <div class="st-help">Docked chat sits between the main window and the right column. Saved on this device.</div>
           <div class="flex-row">
@@ -331,13 +353,12 @@
   <div class="stage">
 
     <div class="col-p" id="col-alb">
-      <button class="col-popout-corner left" onclick="openSideColumnsPopout()" title="Open side columns popout">
-    <i class="fas fa-external-link-alt"></i>
-  </button>
-
-  <div class="ctrl-row">
+        <div class="ctrl-row">
     <button class="col-btn collapse-btn" onclick="toggleCollapse()" title="Collapse/Expand">
       <i class="fas fa-compress-alt"></i>
+    </button>
+    <button class="col-popout-btn" type="button" onclick="openSideColumnsPopout()" title="Pop out columns">
+      <i class="fas fa-external-link-alt"></i>
     </button>
   </div>
 
@@ -360,13 +381,12 @@
     </div>
 
     <div class="col-p" id="col-biu">
-  <button class="col-popout-corner right" onclick="openSideColumnsPopout()" title="Open side columns popout">
-    <i class="fas fa-external-link-alt"></i>
-  </button>
-
-  <div class="ctrl-row">
+    <div class="ctrl-row">
     <button class="col-btn collapse-btn" onclick="toggleCollapse()" title="Collapse/Expand">
       <i class="fas fa-compress-alt"></i>
+    </button>
+    <button class="col-popout-btn" type="button" onclick="openSideColumnsPopout()" title="Pop out columns">
+      <i class="fas fa-external-link-alt"></i>
     </button>
   </div>
 
@@ -381,27 +401,33 @@
   <!-- CHAT WINDOW -->
 <div id="chat-window" class="chat-window">
     <div id="chat-header" class="chat-header">
-        <div class="chat-room-tabs">
-            <button type="button" class="chat-room-tab active" data-room="general" onclick="switchChatRoom('general')">General</button>
-            <button type="button" class="chat-room-tab" data-room="improvements" onclick="switchChatRoom('improvements')">Improvements</button>
-            <button type="button" class="chat-room-tab" data-room="local" onclick="switchChatRoom('local')">Local</button>
+        <div class="chat-title-row">
+            <div class="chat-title"><i class="fas fa-comment-alt"></i> Chat</div>
+
+            <div class="chat-header-actions">
+                <button type="button" id="chat-local-clear" class="chat-icon-btn chat-local-clear" onclick="clearLocalChat()" title="Clear Local Notes" style="display:none;">
+                    <i class="fas fa-trash"></i>
+                </button>
+                <button type="button" id="chat-dock-btn" class="chat-icon-btn" onclick="toggleChatDock()" title="Dock chat to the side">
+                    <i class="fas fa-thumbtack"></i>
+                </button>
+                <div class="chat-close" onclick="toggleChat()" title="Close">&times;</div>
+            </div>
         </div>
 
-        <div class="chat-header-actions">
-    <button type="button" id="chat-local-clear" class="chat-icon-btn chat-local-clear" onclick="clearLocalChat()" title="Clear Local Notes" style="display:none;">
-        <i class="fas fa-trash"></i>
-    </button>
-    <button type="button" id="chat-dock-btn" class="chat-icon-btn" onclick="toggleChatDock()" title="Dock chat to the side">
-        <i class="fas fa-thumbtack"></i>
-    </button>
-    <button type="button" class="chat-icon-btn" onclick="zoomChatFont(-1)" title="Smaller">
-        <i class="fas fa-minus"></i>
-    </button>
-    <button type="button" class="chat-icon-btn" onclick="zoomChatFont(1)" title="Larger">
-        <i class="fas fa-plus"></i>
-    </button>
-    <div class="chat-close" onclick="toggleChat()">&times;</div>
-</div>
+        <div class="chat-room-tabs" role="tablist">
+            <button type="button" class="chat-room-tab active" data-room="general" onclick="switchChatRoom('general')" title="General">
+                <i class="fas fa-comments"></i><span class="crt-label">General</span>
+                <span class="chat-tab-badge" data-badge-room="general"></span>
+            </button>
+            <button type="button" class="chat-room-tab" data-room="improvements" onclick="switchChatRoom('improvements')" title="Improvements">
+                <i class="fas fa-lightbulb"></i><span class="crt-label">Improvements</span>
+                <span class="chat-tab-badge" data-badge-room="improvements"></span>
+            </button>
+            <button type="button" class="chat-room-tab" data-room="local" onclick="switchChatRoom('local')" title="Local notes (this browser only)">
+                <i class="fas fa-lock"></i><span class="crt-label">Local</span>
+            </button>
+        </div>
     </div>
 
     <div class="chat-content">
@@ -485,11 +511,37 @@
     fr.addEventListener('load', applyGlass);
   });
 
+  /* ---------- text size ---------- */
+  function pageZoomPct() { var v = parseInt(store('pageTextScale'), 10); return isNaN(v) ? 100 : Math.max(85, Math.min(130, v)); }
+  function applyPageZoom() {
+    var pct = pageZoomPct();
+    var root = document.documentElement;
+    root.style.setProperty('--page-zoom', String(pct / 100));
+    root.classList.toggle('page-zoomed', pct !== 100);
+    var r = $('st-page-zoom'), v = $('st-page-zoom-val');
+    if (r && String(r.value) !== String(pct)) r.value = pct;
+    if (v) v.textContent = pct + '%';
+  }
+  window.setPageTextSize = function (val) { store('pageTextScale', String(val)); applyPageZoom(); };
+
+  function syncChatFontUI() {
+    var px = window.chatMessageFontPx || 15;
+    var r = $('st-chat-font'), v = $('st-chat-font-val');
+    if (r && String(r.value) !== String(px)) r.value = px;
+    if (v) v.textContent = px + 'px';
+  }
+  window.setChatTextSize = function (val) {
+    var px = parseInt(val, 10) || 15;
+    if (typeof applyChatMessageFont === 'function') applyChatMessageFont(px);
+    else window.chatMessageFontPx = px;
+    syncChatFontUI();
+  };
+
   /* ---------- settings: Display tab + titles ---------- */
   var TAB_INFO = {
     theme:   ['Theme',   'Colours and wallpaper'],
     players: ['Players', 'Who you are, names and colours'],
-    display: ['Display', 'Glass, chat position and screen'],
+    display: ['Display', 'Glass, text size, chat position and screen'],
     mascots: ['Mascots', 'Pok\u00e9mon running across the screen']
   };
   var origSwitch = window.switchSettingsTab;
@@ -504,10 +556,14 @@
     if (info) { if ($('st-title')) $('st-title').textContent = info[0]; if ($('st-sub')) $('st-sub').textContent = info[1]; }
     applyGlass();
     applyDock();
+    applyPageZoom();
+    syncChatFontUI();
   };
 
   applyDock();
   applyGlass();
+  applyPageZoom();
+  syncChatFontUI();
 })();
 </script>
 </body>
