@@ -2469,3 +2469,249 @@ html {
     #settings-modal .player-grid { grid-template-columns: 1fr; }
 }
 
+
+/* =====================================================================
+   LAYOUT V4 - thicker header, bigger mini player, dice Generator icon,
+   chat room switcher, popout button beside collapse, text size.
+   Appended only: nothing above this comment was edited.
+   Roll back: delete everything from this comment down.
+   ===================================================================== */
+html {
+    --topbar-h: 150px;
+    --chat-dock-w: 340px;
+    --row2-h: 88px;          /* score / tabs / player row */
+    --row2-item-h: 64px;     /* score cards, tab strip, mini player */
+    --page-zoom: 1;
+}
+
+/* ===================== THICKER HEADER ===================== */
+.top-center-inner { height: var(--row2-h); gap: 12px; }
+
+.top-center-inner .top-score-box {
+    min-width: 180px;
+    height: var(--row2-item-h);
+    padding: 0 12px 0 16px;
+    border-radius: 12px;
+}
+.top-center-inner .ts-name { font-size: 17px; max-width: 110px; }
+.top-center-inner .ts-score { font-size: 38px; min-width: 42px; }
+.top-center-inner .mini-plus { width: 26px; height: 24px; font-size: 15px; }
+
+.top-center-inner .tab-bar { height: var(--row2-item-h); gap: 6px; }
+.top-center-inner .tab {
+    height: 48px;
+    padding: 0 16px;
+    gap: 9px;
+    border-radius: 11px;
+    font-size: 15px;
+}
+.top-center-inner .tab::before { font-size: 15px; }
+.top-center-inner .tab[data-id="tab-battle"] { padding: 0 16px !important; }
+.top-center-inner .tab[data-id="tab-battle"] .material-icons { font-size: 18px !important; }
+.top-center-inner .tab .tab-badges { top: 4px; right: 4px; }
+
+/* Generator = dice (RNG) */
+.top-center-inner .tab[data-id="tab-gen"]::before { content: "\f522"; }
+
+/* ===================== MINI PLAYER ===================== */
+.top-center-inner .np-widget {
+    width: clamp(380px, 29vw, 560px);
+    max-width: none;
+    height: var(--row2-item-h);
+    padding: 0 12px 0 0;
+    border-radius: 12px;
+}
+/* 16:9 box so the whole YouTube thumbnail (mqdefault is 16:9) shows */
+.top-center-inner .np-thumb-mini {
+    flex: 0 0 auto;
+    width: calc((var(--row2-item-h) - 2px) * 16 / 9);
+    height: 100%;
+    object-fit: cover;
+    border-right: 1px solid var(--glass-border);
+}
+.top-center-inner .np-info { flex: 1 1 auto; min-width: 60px; padding: 0 14px; }
+.top-center-inner .np-text { font-size: 14px; }
+.top-center-inner .np-controls { gap: 6px; margin-right: 12px; padding-right: 12px; }
+.top-center-inner .media-tiny-btn { width: 34px; height: 34px; border-radius: 9px; }
+.top-center-inner .media-tiny-btn .material-icons { font-size: 21px; }
+.top-center-inner .top-vol { gap: 8px; }
+.top-center-inner .top-vol-slider { width: 84px; }
+
+/* ---------- narrower windows ---------- */
+@media (max-width: 1600px) {
+    .top-center-inner .top-score-box { min-width: 160px; }
+    .top-center-inner .tab { padding: 0 12px; font-size: 14px; }
+    .top-center-inner .tab[data-id="tab-battle"] { padding: 0 12px !important; }
+    .top-center-inner .top-vol-slider { width: 64px; }
+}
+@media (max-width: 1440px) {
+    /* icon-only tabs (same as before), but keep the song title visible */
+    .top-center-inner .tab { width: 50px; font-size: 0; padding: 0 !important; }
+    .top-center-inner .tab::before { font-size: 17px; }
+    .top-center-inner .tab[data-id="tab-battle"] { padding: 0 !important; }
+    .top-center-inner .np-info { display: block; }
+    .top-center-inner .np-widget { width: clamp(340px, 30vw, 440px); }
+}
+@media (max-width: 1100px) {
+    .top-center-inner .np-info { display: none; }
+    .top-center-inner .np-widget { width: auto; }
+}
+
+/* ===================== SIDE COLUMNS: popout beside collapse ===================== */
+.col-p .ctrl-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.col-p .ctrl-row .col-btn.collapse-btn { flex: 1 1 auto; width: auto; min-width: 0; }
+.col-popout-btn {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: #9aa3ad;
+    font-size: 12px;
+    cursor: pointer;
+    transition: 0.18s;
+}
+.col-popout-btn:hover { color: #000; background: var(--accent); border-color: var(--accent); }
+.col-p.collapsed-view .col-popout-btn { display: none; }
+
+/* ===================== CHAT: title row + room switcher ===================== */
+.chat-window { container: chatwin / inline-size; }
+
+.chat-header {
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 10px;
+}
+.chat-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+}
+.chat-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-left: 4px;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--ui-text, #e8edf2);
+}
+.chat-title i { color: var(--accent); font-size: 12px; }
+
+/* segmented switcher: every room always visible, equal width */
+.chat-room-tabs {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    overflow: visible;
+    white-space: normal;
+    background: rgba(0, 0, 0, 0.32);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 11px;
+}
+.chat-room-tab {
+    position: relative;
+    min-width: 0;
+    height: 36px;
+    padding: 0 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: #9aa3ad;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+}
+.chat-room-tab i { font-size: 12px; flex-shrink: 0; }
+.chat-room-tab .crt-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-room-tab:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+.chat-room-tab.active {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+    color: #fff;
+    box-shadow: none;
+}
+.chat-room-tab.active i { color: var(--accent); }
+
+/* narrow chat (docked, or a small floating window): icon above label */
+@container chatwin (max-width: 400px) {
+    .chat-room-tab {
+        flex-direction: column;
+        gap: 3px;
+        height: 46px;
+        padding: 0 4px;
+        font-size: 11px;
+    }
+    .chat-room-tab i { font-size: 14px; }
+}
+
+/* unread bubbles per room (chat-manager.js already fills these) */
+.chat-tab-badge {
+    display: none;
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border-radius: 999px;
+    background: #ff3b5c;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 16px;
+    text-align: center;
+    pointer-events: none;
+}
+.chat-tab-badge.show { display: block; }
+.chat-tab-badge.pop { animation: chatBadgePop 0.35s ease; }
+@keyframes chatBadgePop {
+    0% { transform: scale(0.4); }
+    60% { transform: scale(1.25); }
+    100% { transform: scale(1); }
+}
+
+/* ===================== TEXT SIZE (Settings > Display) ===================== */
+/* Each tab page is scaled as a whole so its own 100vh layouts still fit. */
+html.page-zoomed .col-c .tab-content > iframe {
+    width: calc(100% / var(--page-zoom)) !important;
+    height: calc(100% / var(--page-zoom)) !important;
+    transform: scale(var(--page-zoom));
+    transform-origin: 0 0;
+}
+.range-label { margin: -6px 0 14px; font-size: 12px; font-weight: 700; color: #cfd6dd; }
+.range-end-a { font-weight: 800; color: #8f99a3; }
+.range-end-a.sm { font-size: 11px; }
+.range-end-a.lg { font-size: 17px; }
+
+/* ===================== SMALL SCREENS ===================== */
+@media (max-width: 800px) {
+    html { --topbar-h: 300px; }
+    .top-center-inner { height: auto; }
+    .top-center-inner .np-widget { width: auto; }
+    .top-center-inner .np-info { display: block; }
+}

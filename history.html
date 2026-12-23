@@ -433,6 +433,50 @@
   .st-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid #222; padding-top: 12px; }
   .st-foot-note { font-size: 0.5rem; color: #666; }
 
+  /* --- GAME MODE STATS (stats modal) --- */
+  .md-wrap { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid #222; padding-top: 14px; }
+  .md-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .md-head .st-section { margin: 0; }
+  .md-note { font-size: 0.45rem; color: #666; font-weight: 700; }
+  .md-card { background: rgba(255,255,255,0.03); border: 1px solid #222; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .md-card.p1 { border-top: 3px solid var(--p1-color); }
+  .md-card.p2 { border-top: 3px solid var(--p2-color); }
+  .md-card-title { font-size: 0.6rem; font-weight: 900; color: #fff; text-transform: uppercase; letter-spacing: 0.5px; }
+  .md-card.p1 .md-card-title { color: var(--p1-color); }
+  .md-card.p2 .md-card-title { color: var(--p2-color); }
+  .md-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* most played: one row per mode */
+  .md-row { display: grid; grid-template-columns: 22px minmax(0, 1.3fr) 70px minmax(0, 2fr); align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #1a1a1a; }
+  .md-row:last-child { border-bottom: none; }
+  .md-rank { font-size: 0.55rem; font-weight: 900; color: #555; }
+  .md-name { font-size: 0.65rem; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .md-games { font-size: 0.5rem; font-weight: 800; color: #888; text-align: right; text-transform: uppercase; white-space: nowrap; }
+  .md-split { display: flex; flex-direction: column; gap: 4px; }
+  .md-split-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #222; }
+  .md-split-bar .a { background: var(--p1-color); }
+  .md-split-bar .b { background: var(--p2-color); }
+  .md-split-lbl { display: flex; justify-content: space-between; font-size: 0.48rem; font-weight: 800; }
+  .md-split-lbl .a { color: var(--p1-color); }
+  .md-split-lbl .b { color: var(--p2-color); }
+
+  /* best modes per player */
+  .md-best { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid #1a1a1a; }
+  .md-best:last-child { border-bottom: none; }
+  .md-best-wr { font-size: 0.7rem; font-weight: 900; color: #fff; text-align: right; }
+  .md-best-sub { grid-column: 2 / 4; display: flex; align-items: center; gap: 8px; }
+  .md-best-sub .st-wr { flex: 1; }
+  .md-card.p1 .st-wr > div { background: var(--p1-color); }
+  .md-card.p2 .st-wr > div { background: var(--p2-color); }
+  .md-wl { font-size: 0.45rem; font-weight: 800; color: #777; white-space: nowrap; text-transform: uppercase; }
+  .md-empty { font-size: 0.5rem; color: #555; font-weight: 800; padding: 10px 0; }
+
+  @media (max-width: 900px) {
+      .md-grid2 { grid-template-columns: 1fr; }
+      .md-row { grid-template-columns: 22px minmax(0, 1fr) 70px; }
+      .md-split { grid-column: 2 / 4; }
+  }
+
   @media (max-width: 900px) {
       .st-mons { grid-template-columns: repeat(2, 1fr); }
       .st-tiles { grid-template-columns: repeat(2, 1fr); }
@@ -590,6 +634,7 @@
         <button class="st-search-clear" id="st-search-clear" onclick="setStatsSearch('')" title="Clear search"><i class="fas fa-times"></i></button>
       </div>
       <div id="st-body" style="display:flex; flex-direction:column; gap:12px;"></div>
+      <div id="st-modes" class="md-wrap"></div>
       <div class="st-foot">
         <div class="st-foot-note" id="st-foot-note"></div>
         <button class="btn-secondary" id="st-backfill" onclick="backfillReplays()"><i class="fas fa-sync-alt"></i> Read Old Links</button>
@@ -1373,8 +1418,147 @@ const payload = {
       st.faced = Object.values(faced).sort((a, b) => b.games - a.games).slice(0, 5);
       return st;
   }
+    /* ==========================================================
+     GAME MODE STATS
+     Counted per game: each game's own Mode, or the match's
+     Overall Game Mode when the game has none. Uses the same
+     All Time / This Season switch as the rest of the stats.
+     ========================================================== */
+  const MODE_MIN_GAMES = 3;   // games needed before a mode can appear in "Best Win Rate"
+
+  function modeRoleFromResult(res) {
+      const r = String(res || '').trim().toUpperCase();
+      if (!r || r === '-') return null;
+      if ([String(window.p1Name || '').trim().toUpperCase(), 'ALB', 'P1', 'A'].includes(r)) return 'p1';
+      if ([String(window.p2Name || '').trim().toUpperCase(), 'BIU', 'P2', 'B'].includes(r)) return 'p2';
+      return null;
+  }
+
+  function collectModeStats(scope) {
+      const raw = cachedRawData || {};
+      const entries = Object.entries(raw).sort((a, b) => (a[1]?.timestamp || 0) - (b[1]?.timestamp || 0));
+
+      let seasonStart = 0;
+      if (scope === 'season') {
+          entries.forEach(([, d]) => { if (d && d.separator && d.subtype === 'season') seasonStart = d.timestamp || 0; });
+      }
+
+      const modes = {};   // key = lower-case mode name
+      const add = (name, role) => {
+          const clean = String(name || '').trim();
+          if (!clean || !role) return;
+          const key = clean.toLowerCase();
+          const m = modes[key] || (modes[key] = { name: clean, games: 0, p1: 0, p2: 0 });
+          m.games++;
+          m[role]++;
+      };
+
+      entries.forEach(([, m]) => {
+          if (!m || m.separator) return;
+          if ((m.timestamp || 0) < seasonStart) return;
+
+          let overall = m.dashSnapshot ? m.dashSnapshot.mode : m.mode;
+          overall = String(overall || '').trim();
+          if (overall.toLowerCase() === 'mixed') overall = '';
+
+          let games = Array.isArray(m.record) ? m.record : (m.record && typeof m.record === 'object' ? Object.values(m.record) : []);
+          if (!games.length && typeof m.record === 'string') {
+              games = m.record.split(/[\s-]+/).filter(Boolean).map(p => ({ result: p }));
+          }
+
+          let counted = 0;
+          games.forEach(g => {
+              const role = modeRoleFromResult(g && g.result);
+              if (!role) return;
+              add((g.mode && String(g.mode).trim()) || overall, role);
+              counted++;
+          });
+
+          // No per-game results saved: count the match once under its overall mode
+          if (!counted && overall) add(overall, getWinnerRoleFromMatch(m));
+      });
+
+      return Object.values(modes);
+  }
+
+  function renderModeStats() {
+      const box = document.getElementById('st-modes');
+      if (!box) return;
+      if (statsSearch.trim()) { box.style.display = 'none'; return; }
+      box.style.display = 'flex';
+
+      const list = collectModeStats(statsScope);
+      const p1 = esc(window.p1Name), p2 = esc(window.p2Name);
+
+      if (!list.length) {
+          box.innerHTML = `
+              <div class="md-head"><div class="st-section">Game Modes</div></div>
+              <div class="md-empty">No game modes saved yet. Fill in the Mode for each game (or the Overall Game Mode) when saving a match.</div>`;
+          return;
+      }
+
+      const mostPlayed = [...list].sort((a, b) => b.games - a.games || a.name.localeCompare(b.name)).slice(0, 5);
+
+      const playedRow = (m, i) => {
+          const aPct = pct(m.p1, m.games), bPct = m.games ? 100 - aPct : 0;
+          return `
+          <div class="md-row">
+              <div class="md-rank">#${i + 1}</div>
+              <div class="md-name" title="${esc(m.name)}">${esc(m.name)}</div>
+              <div class="md-games">${m.games} ${m.games === 1 ? 'game' : 'games'}</div>
+              <div class="md-split">
+                  <div class="md-split-bar"><div class="a" style="width:${aPct}%"></div><div class="b" style="width:${bPct}%"></div></div>
+                  <div class="md-split-lbl">
+                      <span class="a">${p1} ${aPct}% (${m.p1}W)</span>
+                      <span class="b">${p2} ${bPct}% (${m.p2}W)</span>
+                  </div>
+              </div>
+          </div>`;
+      };
+
+      const bestFor = role => list
+          .filter(m => m.games >= MODE_MIN_GAMES && m[role] > 0)
+          .map(m => ({ ...m, wins: m[role], wr: m[role] / m.games }))
+          .sort((a, b) => b.wr - a.wr || b.games - a.games || a.name.localeCompare(b.name))
+          .slice(0, 5);
+
+      const bestCard = (role, label) => {
+          const rows = bestFor(role);
+          const body = rows.length ? rows.map((m, i) => `
+              <div class="md-best">
+                  <div class="md-rank">#${i + 1}</div>
+                  <div class="md-name" title="${esc(m.name)}">${esc(m.name)}</div>
+                  <div class="md-best-wr">${pct(m.wins, m.games)}%</div>
+                  <div class="md-best-sub">
+                      <div class="st-wr"><div style="width:${pct(m.wins, m.games)}%"></div></div>
+                      <span class="md-wl">${m.wins}W - ${m.games - m.wins}L</span>
+                  </div>
+              </div>`).join('')
+              : `<div class="md-empty">No mode with ${MODE_MIN_GAMES}+ games and a win yet.</div>`;
+          return `
+              <div class="md-card ${role}">
+                  <div class="md-card-title">${label} · Best Win Rate</div>
+                  ${body}
+              </div>`;
+      };
+
+      box.innerHTML = `
+          <div class="md-head">
+              <div class="st-section">Game Modes</div>
+              <div class="md-note">Counted per game · best win rate needs ${MODE_MIN_GAMES}+ games in that mode</div>
+          </div>
+          <div class="md-card">
+              <div class="md-card-title">Top 5 Most Played · Win Rates</div>
+              ${mostPlayed.map(playedRow).join('')}
+          </div>
+          <div class="md-grid2">
+              ${bestCard('p1', p1)}
+              ${bestCard('p2', p2)}
+          </div>`;
+  }
 
   function renderStats() {
+      renderModeStats();
       const { games, missing, linkCount } = collectReplayGames(statsScope);
 
       // Player chips from the Showdown names in the replays
