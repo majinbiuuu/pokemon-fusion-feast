@@ -458,15 +458,17 @@
         .msg-time { color: #666; font-weight: 600; font-size: 0.66rem; }
 
         .msg-bubble {
-            padding: 9px 13px; font-size: 0.98rem; line-height: 1.42; color: #f2f2f2;
-            border: 1px solid rgba(255,255,255,0.07);
+            padding: 9px 13px; font-size: 0.98rem; line-height: 1.42; color: #fff;
+            /* --msg-color = the sender's player colour, mixed into a dark base so text stays readable */
+            background: color-mix(in srgb, var(--msg-color, #999) 36%, #101318);
+            border: 1px solid color-mix(in srgb, var(--msg-color, #999) 62%, transparent);
             white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
             user-select: text; -webkit-user-select: text;
         }
-        .msg-bubble a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
-        .msg.other .msg-bubble { background: rgba(255,255,255,0.075); border-radius: 18px 18px 18px 6px; }
+        .msg-bubble a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+        .msg.other .msg-bubble { border-radius: 18px 18px 18px 6px; }
         .msg.other.grouped .msg-bubble { border-radius: 6px 18px 18px 6px; }
-        .msg.own .msg-bubble { background: rgba(var(--accent-rgb), 0.24); border-color: rgba(var(--accent-rgb), 0.28); border-radius: 18px 18px 6px 18px; }
+        .msg.own .msg-bubble { border-radius: 18px 18px 6px 18px; }
         .msg.own.grouped .msg-bubble { border-radius: 18px 6px 6px 18px; }
         .msg.note .msg-bubble { background: rgba(255,255,255,0.045); border-style: dashed; border-color: rgba(255,255,255,0.18); }
 
@@ -2099,6 +2101,19 @@
     }
     function senderKey() { return `${ensurePresenceId()}::${myRole()}`; }
 
+    // Shared clock: every phone / PC clock is a little off, so message times come from Firebase instead.
+    // Each message key is built from the server's time, which also corrects older messages.
+    let serverOffset = 0;
+    db.ref('.info/serverTimeOffset').on('value', s => { serverOffset = Number(s.val()) || 0; });
+    function serverNow() { return Date.now() + serverOffset; }
+    const PUSH_CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
+    function keyTime(key) {
+        if (!/^-[-\w]{19}$/.test(key || '')) return 0;
+        let t = 0;
+        for (let i = 0; i < 8; i++) t = t * 64 + PUSH_CHARS.indexOf(key[i]);
+        return t;
+    }
+
     // Local notes: one list per device. Older per-role lists are merged in (never deleted).
     function readLocalNotes() {
         let list = [];
@@ -2138,7 +2153,7 @@
         if (!remoteReadsLoaded) return;
         // First time on this device: start "read" at the newest message instead of showing hundreds unread
         REMOTE_ROOMS.forEach(room => {
-            if (chatReady[room] && !hasLastRead(room)) setLastRead(room, latestTs(room) || Date.now(), true);
+            if (chatReady[room] && !hasLastRead(room)) setLastRead(room, latestTs(room) || serverNow(), true);
         });
     }
 
@@ -2209,8 +2224,8 @@
             const v = snap.val() || {};
             chatCache[room] = Object.entries(v)
                 .filter(([, m]) => m && typeof m === 'object' && m.text)
-                .map(([k, m]) => ({ ...m, _k: k }))
-                .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+                .map(([k, m]) => ({ ...m, _k: k, timestamp: keyTime(k) || Number(m.timestamp) || 0 }))
+                .sort((a, b) => (a.timestamp - b.timestamp) || (a._k < b._k ? -1 : 1));
             chatReady[room] = true;
             maybeInitBaselines();
             if (room === chatRoom) {
@@ -2261,7 +2276,7 @@
     }
 
     function dayLabel(d) {
-        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const today = new Date(serverNow()); today.setHours(0, 0, 0, 0);
         const day = new Date(d); day.setHours(0, 0, 0, 0);
         const diff = Math.round((today - day) / 86400000);
         if (diff === 0) return 'Today';
@@ -2277,7 +2292,9 @@
 
     function senderOf(m) {
         if (m.localOnly) return { id: 'local', name: 'Note', color: 'var(--accent)' };
-        if (m.role === 'p1' || m.role === 'p2') return { id: m.role, name: nameForRole(m.role), color: colorForRole(m.role) };
+        const fromId = /::(p1|p2)$/.exec(String(m.senderId || ''));
+        const role = (m.role === 'p1' || m.role === 'p2') ? m.role : (fromId ? fromId[1] : null);
+        if (role) return { id: role, name: nameForRole(role), color: colorForRole(role) };
         return { id: m.senderId || m.name || 'guest', name: m.name || 'Guest', color: safeColor(m.color, '#bbbbbb') };
     }
 
@@ -2320,7 +2337,7 @@
             const fullTime = ts ? d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 
             html += `
-                <div class="msg ${own ? 'own' : 'other'}${grouped ? ' grouped' : ''}${m.localOnly ? ' note' : ''}${fresh}">
+                <div class="msg ${s.id === 'p1' ? 'other' : s.id === 'p2' ? 'own' : own ? 'own' : 'other'}${grouped ? ' grouped' : ''}${m.localOnly ? ' note' : ''}${fresh}" style="--msg-color:${s.color}">
                     ${grouped ? '' : `<div class="msg-meta">${own && !m.localOnly ? '' : `<span class="msg-name" style="color:${s.color}">${esc(s.name)}</span>`}<span class="msg-time">${esc(timeLabel(ts))}</span></div>`}
                     <div class="msg-bubble" title="${esc(fullTime)}">${linkify(esc(m.text))}</div>
                 </div>`;
@@ -2399,7 +2416,7 @@
                 name: role === 'spectator' ? 'Spectator' : nameForRole(role),
                 color: role === 'p1' ? cssVar('--p1-color', '#ff4444') : role === 'p2' ? cssVar('--p2-color', '#4488ff') : '#999999',
                 text,
-                timestamp: Date.now(),
+                timestamp: firebase.database.ServerValue.TIMESTAMP,
                 senderId: senderKey(),
                 role,
                 device: 'mobile'

@@ -266,28 +266,34 @@
     <div class="top-center-inner">
 
       <div class="top-score-box p1-win">
+        <canvas class="streak-canvas" aria-hidden="true"></canvas>
         <div class="ts-row">
-          <div class="ts-name" id="disp-p1-name" style="color:var(--p1-color)">P1</div>
+          <div class="ts-id">
+            <div class="ts-name" id="disp-p1-name" style="color:var(--p1-color)">P1</div>
+            <div class="ts-pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><span></span></div>
+          </div>
           <div class="ts-score" id="score-alb">0</div>
           <div class="ts-ctrls">
-            <div class="mini-plus" onclick="modScore('alb', 'add')">+</div>
-            <div class="mini-plus" onclick="modScore('alb', 'sub')">-</div>
+            <button type="button" class="mini-plus" onclick="modScore('alb', 'add')" aria-label="Add a point">+</button>
+            <button type="button" class="mini-plus" onclick="modScore('alb', 'sub')" aria-label="Remove a point">&minus;</button>
           </div>
         </div>
       </div>
-
 
       <div class="top-score-box p2-win">
+        <canvas class="streak-canvas" aria-hidden="true"></canvas>
         <div class="ts-row">
-          <div class="ts-name" id="disp-p2-name" style="color:var(--p2-color)">P2</div>
+          <div class="ts-id">
+            <div class="ts-name" id="disp-p2-name" style="color:var(--p2-color)">P2</div>
+            <div class="ts-pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><span></span></div>
+          </div>
           <div class="ts-score" id="score-biu">0</div>
           <div class="ts-ctrls">
-            <div class="mini-plus" onclick="modScore('biu', 'add')">+</div>
-            <div class="mini-plus" onclick="modScore('biu', 'sub')">-</div>
+            <button type="button" class="mini-plus" onclick="modScore('biu', 'add')" aria-label="Add a point">+</button>
+            <button type="button" class="mini-plus" onclick="modScore('biu', 'sub')" aria-label="Remove a point">&minus;</button>
           </div>
         </div>
       </div>
-
 
       <div class="tab-bar">
         <button class="tab-btn-collapse" onclick="toggleAll()" title="Collapse/Expand Window">
@@ -321,25 +327,27 @@
       </div>
 
 
-      <div class="np-widget">
-        <img id="np-img-top" class="np-thumb-mini" src="">
-        <div class="np-info">
-          <div class="np-scroll-wrapper">
-            <div class="np-text" id="np-title-top">System Ready</div>
-          </div>
-        </div>
+      <div class="np-widget" id="np-widget">
+        <button type="button" class="np-art" id="np-art" onclick="openMusicTab()" title="Open Music" aria-label="Open Music">
+          <span class="material-icons">music_note</span>
+          <img id="np-img-top" class="np-thumb-mini" alt="">
+        </button>
 
         <div class="np-controls">
-          <button class="media-tiny-btn" onclick="mediaAction('prev')"><span class="material-icons">skip_previous</span></button>
-          <button class="media-tiny-btn" onclick="mediaAction('play')" id="top-play-btn"><span class="material-icons">play_arrow</span></button>
-          <button class="media-tiny-btn" onclick="mediaAction('next')"><span class="material-icons">skip_next</span></button>
-        </div>
+          <button type="button" class="media-tiny-btn" onclick="mediaAction('prev')" aria-label="Previous"><span class="material-icons">skip_previous</span></button>
+          <button type="button" class="media-tiny-btn" onclick="mediaAction('play')" id="top-play-btn" aria-label="Play"><span class="material-icons">play_arrow</span></button>
+          <button type="button" class="media-tiny-btn" onclick="mediaAction('next')" aria-label="Next"><span class="material-icons">skip_next</span></button>
 
-        <div class="top-vol">
-          <button class="media-tiny-btn" onclick="toggleTopMute()" style="width:24px;">
-            <span class="material-icons" id="top-vol-icon" style="font-size:18px;">volume_up</span>
-          </button>
-          <input type="range" class="top-vol-slider" id="top-vol-slider" min="0" max="100" value="100" oninput="sendVolume(this.value)">
+          <div class="top-vol" id="top-vol">
+            <button type="button" class="media-tiny-btn" onclick="toggleTopMute()" aria-label="Mute">
+              <span class="material-icons" id="top-vol-icon">volume_up</span>
+            </button>
+            <div class="vol-pop">
+              <div class="vol-pop-box">
+                <input type="range" class="top-vol-slider" id="top-vol-slider" min="0" max="100" value="100" oninput="sendVolume(this.value)" aria-label="Volume">
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 

@@ -1695,14 +1695,20 @@ function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}
     db.ref('playConfig').on('value', snap => {
         const cfg = snap.val() || {};
         window.playRolls = normalizeConfigList(cfg.rolls, DEFAULT_PLAY_ROLLS)
-            .map(r => Object.assign(r, { key: r.key || r.id }));
+            .map(r => {
+                /* built-in cards always keep their original key, whatever they are renamed to */
+                const def = DEFAULT_PLAY_ROLLS.find(d => d.id === r.id);
+                return Object.assign(r, { key: def ? def.key : (r.key || r.id) });
+            });
         window.quickGenButtons = normalizeConfigList(cfg.quickGen, DEFAULT_QUICK_GEN);
         renderPlayCards();
         renderQuickGenButtons();
+        populateDropdowns();
     });
 
     db.ref('libraryCustom').on('value', snap => {
         window.customLib = snap.val() || {};
+        populateDropdowns();
     });
 
     // Reads any Library folder by its path (library/... or libraryCustom/...)
@@ -1728,6 +1734,18 @@ function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}
 
     // ---------- PLAY CARDS ----------
     function getVisibleRolls() { return (window.playRolls || []).filter(r => !r.hidden); }
+
+    // The folder a card really rolls from. If a built-in card points at a folder that is
+    // empty or gone, it falls back to its original folder instead of breaking.
+    function getRollSource(r) {
+        const def = DEFAULT_PLAY_ROLLS.find(d => d.id === r.id);
+        const source = r.source || (def ? def.source : '');
+        if (def && source !== def.source && !getRollEntries(source).length) return def.source;
+        return source;
+    }
+    function getRollEntries(source) {
+        return getListByPath(source).map(normalizeEntry).filter(item => item.text);
+    }
     function getAllRollKeys() { return (window.playRolls || []).map(r => r.key); }
 
     function renderPlayCards() {
@@ -1750,7 +1768,13 @@ function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}
         `).join('');
 
         applyDashboardToCards();
-        if (typeof renderLockIcons === 'function') renderLockIcons();
+        renderLockIcons();
+
+        /* cards were rebuilt mid-roll (someone edited the Library): keep the roll look going */
+        window.activeRollingCards.forEach(key => {
+            const card = document.getElementById('card-' + key);
+            if (card) card.classList.add('rolling');
+        });
     }
 
     function applyDashboardToCards() {
@@ -1767,7 +1791,9 @@ function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}
     window.rollCard = function(id) {
         const r = (window.playRolls || []).find(x => x.id === id);
         if (!r) return;
-        window.roll(r.key, r.source, r.key + 'Note');
+        const source = getRollSource(r);
+        if (!getRollEntries(source).length) return alert(`"${r.label}" has no items to roll. Add some in the Library, or pick another folder in Library > Play Rolls.`);
+        window.roll(r.key, source, r.key + 'Note');
     };
 
     // ---------- QUICK GEN BUTTONS ----------
@@ -1867,20 +1893,23 @@ function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}
         if(window.recState) renderDots(window.recState.dots || {});
     }
 
-            db.ref('dashboard').on('value', snap => {
-        window.dashState = snap.val() || {}; 
-        const s = window.dashState;
-        if (typeof renderLockIcons === 'function') renderLockIcons();
+    // Results and the roll animation arrive together in one snapshot, so every
+    // player always ends up on the same values even if the animation is skipped.
+    db.ref('dashboard').on('value', snap => {
+        window.dashState = snap.val() || {};
+        handleIncomingRoll(window.dashState.roll);
+        renderLockIcons();
         applyDashboardToCards();
-        if(s.points) {
-            let ptsInput = document.getElementById('chal-points-input');
-            if(ptsInput && document.activeElement !== ptsInput) ptsInput.value = s.points;
-        } else {
-            let ptsInput = document.getElementById('chal-points-input');
-            if(ptsInput && document.activeElement !== ptsInput) ptsInput.value = "";
-        }
-        updateRegInfoText();
+        refreshDashboardInfo();
     });
+
+    // Points box + summary line. Held back while cards are rolling so they don't spoil the result.
+    function refreshDashboardInfo() {
+        if (window.activeRollingCards.size) return;
+        const ptsInput = document.getElementById('chal-points-input');
+        if (ptsInput && document.activeElement !== ptsInput) ptsInput.value = (window.dashState || {}).points || '';
+        updateRegInfoText();
+    }
 
     // --- MAIN GENERATOR LISTENER ---
     window.qgPrev = window.qgPrev || { a: null, b: null, t: null, stamp: null };
@@ -2207,6 +2236,7 @@ if (!genSfxReady) {
         const details = r.details || {};
         const replays = r.replays || {};
         const dots = r.dots || {};
+        populateDropdowns();
 
         for(let i=0; i<5; i++) {
             let l = document.getElementById('lnk-'+i);
@@ -2277,7 +2307,7 @@ if (!genSfxReady) {
     for (const k of keysToTry) {
         const raw = lib[k];
         if (raw) {
-            return Array.isArray(raw) ? raw : Object.values(raw);
+            return (Array.isArray(raw) ? raw : Object.values(raw)).filter(v => v !== null && v !== undefined);
         }
     }
 
@@ -2285,10 +2315,18 @@ if (!genSfxReady) {
 }
 
     function normalizeEntry(item) {
+    const isObj = typeof item === 'object' && item !== null;
+    const text = isObj ? item.text : item;
+    const note = isObj ? item.note : '';
     return {
-        text: (typeof item === 'object' && item && item.text) ? item.text : (item || ''),
-        note: (typeof item === 'object' && item && item.note) ? item.note : ''
+        text: (text === null || text === undefined) ? '' : String(text),
+        note: (note === null || note === undefined) ? '' : String(note)
     };
+}
+
+function sameText(a, b) {
+    const clean = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    return clean(a) === clean(b);
 }
 
 function normalizeFixedState(data) {
@@ -2343,18 +2381,13 @@ function getFixedRollResult(key, listKey) {
 
     if (!rule || !rule.locked || !rule.value) return null;
 
-    const match = getList(listKey)
-        .map(normalizeEntry)
-        .find(item => item.text === rule.value);
-
-    return match || { text: rule.value, note: '' };
+    /* A locked value that was renamed, moved or deleted is ignored,
+       otherwise the card would land on the same dead option forever. */
+    return getRollEntries(listKey).find(item => sameText(item.text, rule.value)) || null;
 }
 
 function getRandomRollResult(listKey) {
-    const list = getList(listKey)
-        .map(normalizeEntry)
-        .filter(item => item.text);
-
+    const list = getRollEntries(listKey);
     if (!list.length) return null;
     return list[Math.floor(Math.random() * list.length)];
 }
@@ -2604,67 +2637,87 @@ function launchConfetti(targetEl) {
 
 window.rollTokens = window.rollTokens || {};
 
-function animateRollCard(key, listKey, finalPick, duration = 2200, delay = 0) {
-    const list = getList(listKey).map(normalizeEntry);
-    const reel = list.length ? list : [normalizeEntry(finalPick)];
-    const card = document.getElementById('card-' + key);
+window.activeRollingCards = window.activeRollingCards || new Set();
+
+/* Animation only. When it ends the card shows whatever is in Firebase, never its own copy.
+   Browsers pause requestAnimationFrame while the Play tab is hidden, so a normal timer
+   guarantees that every roll finishes and the card is released. */
+function animateRollCard(key, listKey, duration = 1600, delay = 0) {
+    const entries = getRollEntries(listKey);
+    const reel = entries.length ? entries : [{ text: '-', note: '' }];
     const token = (window.rollTokens[key] = (window.rollTokens[key] || 0) + 1);
+    const isCurrent = () => window.rollTokens[key] === token;
+    let done = false;
 
-    return new Promise(resolve => {
-        setTimeout(() => {
-            if (window.rollTokens[key] !== token) { resolve(null); return; }
+    setCardRollingState(key, true);
 
-            if (card) {
-                card.classList.remove('selected');
-                card.classList.add('rolling');
-            }
+    function finish() {
+        if (done) return;
+        done = true;
+        clearTimeout(safetyTimer);
 
-            const start = performance.now();
-            let nextSwapAt = 0;
-            let index = Math.floor(Math.random() * reel.length);
-            const target = normalizeEntry(finalPick);
+        /* CLEAR or a newer roll owns this card now */
+        if (!isCurrent()) return;
 
-            function tick(now) {
-                if (window.rollTokens[key] !== token) {
-                    if (card) card.classList.remove('rolling');
-                    resolve(null);
-                    return;
-                }
+        setCardRollingState(key, false);
+        applyDashboardToCards();
+        refreshDashboardInfo();
 
-                const elapsed = now - start;
-                const progress = Math.min(elapsed / duration, 1);
-                const interval = 45 + Math.pow(progress, 3) * 320;
+        const card = document.getElementById('card-' + key);
+        if (card) {
+            card.classList.remove('rolling');
+            flashSelectedCard(card);
+        }
+    }
 
-                if (elapsed >= nextSwapAt) {
-                    const temp = reel[index % reel.length];
-                    setCardDisplay(key, temp.text, temp.note);
-                    index++;
-                    nextSwapAt += interval;
-                }
+    const safetyTimer = setTimeout(finish, delay + duration + 300);
 
-                if (elapsed < duration) {
-                    requestAnimationFrame(tick);
-                } else {
-                    setCardDisplay(key, target.text, target.note);
+    setTimeout(() => {
+        if (done || !isCurrent()) return;
 
-                    if (card) {
-                        card.classList.remove('rolling');
-                        flashSelectedCard(card);
-                    }
+        const card = document.getElementById('card-' + key);
+        if (card) {
+            card.classList.remove('selected');
+            card.classList.add('rolling');
+        }
 
-                    resolve(target);
-                }
+        const start = performance.now();
+        let nextSwapAt = 0;
+        let index = Math.floor(Math.random() * reel.length);
+
+        function tick(now) {
+            if (done || !isCurrent()) return;
+
+            const elapsed = now - start;
+            if (elapsed >= duration) { finish(); return; }
+
+            if (elapsed >= nextSwapAt) {
+                const temp = reel[index % reel.length];
+                setCardDisplay(key, temp.text, temp.note);
+                index++;
+                nextSwapAt = elapsed + 45 + Math.pow(elapsed / duration, 3) * 320;
             }
 
             requestAnimationFrame(tick);
-        }, delay);
+        }
+
+        requestAnimationFrame(tick);
+    }, delay);
+}
+
+/* stop every roll in progress and release the cards */
+function cancelAllRolls() {
+    new Set([...getAllRollKeys(), ...window.activeRollingCards]).forEach(key => {
+        window.rollTokens[key] = (window.rollTokens[key] || 0) + 1;
+        setCardRollingState(key, false);
+        const card = document.getElementById('card-' + key);
+        if (card) card.classList.remove('rolling', 'selected');
     });
 }
 
 window.rollClientId = window.rollClientId || ('client-' + Math.random().toString(36).slice(2) + Date.now());
-window.lastRollCommandId = null;
+window.seenRollIds = new Set();
 window.rollListenerReady = false;
-window.activeRollingCards = window.activeRollingCards || new Set();
 
 /* server-synced clock so every device agrees on "now" */
 window.serverOffset = 0;
@@ -2680,42 +2733,12 @@ function setCardRollingState(key, rolling) {
     else window.activeRollingCards.delete(key);
 }
 
-function buildRollCommand(defs) {
-    const cards = defs.map(def => {
-        const result = getFinalRollResult(def.key, def.listKey);
-        if (!result || !result.text) return null;
-
-        return {
-            key: def.key,
-            listKey: def.listKey,
-            noteKey: def.noteKey,
-            duration: def.duration,
-            delay: def.delay || 0,
-            result: normalizeEntry(result)
-        };
-    }).filter(Boolean);
-
-    if (!cards.length) return null;
-
-    return {
-        id: 'roll-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
-        sourceId: window.rollClientId,
-        createdAt: serverNow(),
-        startAt: serverNow() + 150,
-        cards
-    };
-}
-
 function playRollCommand(command) {
-    if (!command || !Array.isArray(command.cards) || !command.cards.length) {
-        return Promise.resolve();
-    }
+    /* ignore old commands (page load, reconnect): the values are applied without animating */
+    if (serverNow() - (command.createdAt || 0) > 3000) return;
 
-    /* ignore stale commands (reconnect replays, late deliveries) */
-    if (serverNow() - (command.createdAt || 0) > 3000) return Promise.resolve();
-
-    const cardsToPlay = command.cards.filter(cardCfg => !isCardRolling(cardCfg.key));
-    if (!cardsToPlay.length) return Promise.resolve();
+    const cards = Object.values(command.cards || {}).filter(c => c && c.key && !isCardRolling(c.key));
+    if (!cards.length) return;
 
     /* the player who pressed starts instantly; everyone else syncs to startAt */
     const isSource = command.sourceId === window.rollClientId;
@@ -2723,57 +2746,36 @@ function playRollCommand(command) {
         ? 0
         : Math.min(400, Math.max(0, (command.startAt || serverNow()) - serverNow()));
 
-    const rollDurationMs = Math.max(
-        ...cardsToPlay.map(cardCfg => (cardCfg.delay || 0) + (cardCfg.duration || 0))
-    );
+    cards.forEach(c => animateRollCard(c.key, c.listKey, c.duration || 1600, sharedDelay));
 
     /* run audio scheduling after the click has painted, not inside the click handler */
     setTimeout(() => {
         playDiceRollFx({
             delayMs: sharedDelay,
-            durationMs: rollDurationMs,
+            durationMs: Math.max(...cards.map(c => c.duration || 1600)),
             flavor: 'play'
         });
     }, 0);
+}
 
-    return Promise.all(
-        cardsToPlay.map(cardCfg => {
-            setCardRollingState(cardCfg.key, true);
+/* called for every dashboard snapshot */
+function handleIncomingRoll(command) {
+    const firstSnapshot = !window.rollListenerReady;
+    window.rollListenerReady = true;
 
-            const cardEl = document.getElementById('card-' + cardCfg.key);
-            if (cardEl) {
-                cardEl.classList.remove('selected');
-                cardEl.classList.remove('rolling');
-            }
+    /* no roll stored = someone pressed CLEAR */
+    if (!command || !command.id) {
+        if (window.activeRollingCards.size) cancelAllRolls();
+        return;
+    }
 
-            return animateRollCard(
-                cardCfg.key,
-                cardCfg.listKey,
-                cardCfg.result,
-                cardCfg.duration,
-                sharedDelay + (cardCfg.delay || 0)
-            ).then(finalCard => {
-                setCardRollingState(cardCfg.key, false);
+    if (window.seenRollIds.has(command.id)) return;
+    window.seenRollIds.add(command.id);
 
-                /* null = this roll was cancelled (CLEAR pressed), so write nothing */
-                if (!finalCard) return;
+    /* the roll already sitting in Firebase when the page loads */
+    if (firstSnapshot) return;
 
-                if (isSource) {
-                    const updates = {};
-                    updates['dashboard/' + cardCfg.key] = finalCard.text || '-';
-
-                    if (cardCfg.noteKey) {
-                        updates['dashboard/' + cardCfg.noteKey] = finalCard.note || '';
-                    }
-
-                    return db.ref().update(updates);
-                }
-            }).catch(err => {
-                setCardRollingState(cardCfg.key, false);
-                throw err;
-            });
-        })
-    );
+    playRollCommand(command);
 }
 
 /* --- CARD LOCKS (stored at dashboard/locks/<key>) --- */
@@ -2808,55 +2810,67 @@ window.toggleCardLock = function(key) {
         if (!val || val === '-') return;
     }
 
-    db.ref('dashboard/locks/' + key).set(turningOn ? true : null);
+    db.ref('dashboard/locks/' + key).set(turningOn ? true : null).catch(err => {
+        console.error('Lock was not saved', err);
+        alert('The lock could not be saved. Check your connection and try again.');
+    });
 };
 
 function requestRoll(defs) {
     if (!Array.isArray(defs) || !defs.length) return;
 
     /* skip cards that are mid-roll OR locked (covers PLAY and single-card clicks) */
-    const availableDefs = defs.filter(def => !isCardRolling(def.key) && !isCardLocked(def.key));
-    if (!availableDefs.length) return;
+    const available = defs.filter(def => !isCardRolling(def.key) && !isCardLocked(def.key));
 
-    const command = buildRollCommand(availableDefs);
-    if (!command) return;
+    const cards = [];
+    const updates = {};
 
-    window.lastRollCommandId = command.id;
+    available.forEach(def => {
+        const result = getFinalRollResult(def.key, def.listKey);
+        if (!result.text) return;
+
+        cards.push({ key: def.key, listKey: def.listKey, duration: def.duration });
+        updates['dashboard/' + def.key] = result.text;
+        updates['dashboard/' + def.noteKey] = result.note;
+    });
+    if (!cards.length) return;
+
+    const command = {
+        id: 'roll-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+        sourceId: window.rollClientId,
+        createdAt: serverNow(),
+        startAt: serverNow() + 150,
+        cards
+    };
+
+    /* Results are saved with the roll itself, not after the animation, so leaving
+       the tab or closing the page mid-roll can't lose them. */
+    updates['dashboard/roll'] = command;
+
+    window.seenRollIds.add(command.id);
     playRollCommand(command);
-    db.ref('dashboardRoll').set(command);
+
+    db.ref().update(updates).catch(err => {
+        console.error('Roll was not saved', err);
+        cancelAllRolls();
+        applyDashboardToCards();
+        refreshDashboardInfo();
+        alert('The roll could not be saved. Check your connection and try again.');
+    });
 }
-
-db.ref('dashboardRoll').on('value', snap => {
-    const command = snap.val();
-
-    /* ignore the old roll already sitting in Firebase when the page first loads */
-    if (!window.rollListenerReady) {
-        window.rollListenerReady = true;
-        if (command && command.id) window.lastRollCommandId = command.id;
-        return;
-    }
-
-    if (!command || !command.id || command.id === window.lastRollCommandId) return;
-
-    window.lastRollCommandId = command.id;
-    playRollCommand(command);
-});
-
-
 
     window.roll = function(key, listKey, noteKey) {
     requestRoll([
-        { key, listKey, noteKey, duration: 1600, delay: 0 }
+        { key, listKey, noteKey, duration: 1600 }
     ]);
 };
 
 window.rollAll = function() {
     requestRoll(getVisibleRolls().map(r => ({
         key: r.key,
-        listKey: r.source,
+        listKey: getRollSource(r),
         noteKey: r.key + 'Note',
-        duration: 1700,
-        delay: 0
+        duration: 1700
     })));
 };
 
@@ -2865,12 +2879,7 @@ window.rollAll = function() {
 
     /* cancel any in-flight rolls so they can't write results after CLEAR */
     const rollKeys = getAllRollKeys();
-    rollKeys.forEach(k => {
-        window.rollTokens[k] = (window.rollTokens[k] || 0) + 1;
-        setCardRollingState(k, false);
-        const c = document.getElementById('card-' + k);
-        if (c) c.classList.remove('rolling', 'selected');
-    });
+    cancelAllRolls();
 
     document.body.classList.remove('winner-celebrating');
     const popup = document.getElementById('winner-popup');
@@ -2878,6 +2887,7 @@ window.rollAll = function() {
 
     const clearUpdates = {
         'dashboardRoll': null,
+        'dashboard/roll': null,
         'dashboard/locks': null,
         'gen/a': "-", 'gen/b': "-", 'gen/t': "", 'gen/x2': false, 'gen/x3': false,
         'gen/titleA': null, 'gen/titleB': null,
@@ -3238,54 +3248,42 @@ window.toggleX3 = function() {
         if(document.getElementById('reg-mode-display')) document.getElementById('reg-mode-display').innerText = txt;
     }
 
-    function populateDropdowns() {
-
-    for(let i=0; i<5; i++) {
-
-        let mSel = document.getElementById('sel-m-'+i);
-        let sSel = document.getElementById('sel-s-'+i);
-
-        // Only populate if empty (prevents duplicates)
-        if(mSel && sSel && mSel.innerHTML === "") {
-
-            mSel.innerHTML = "<option value=''>Game Mode</option>";
-            sSel.innerHTML = "<option value=''>Side Quest</option>";
-
-            // Get lists
-            let modes = getList('gameModes');
-            let sides = getList('sides');
-
-            // ✅ SORT ALPHABETICALLY (by text)
-            modes.sort((a, b) => (a.text || a).localeCompare(b.text || b));
-            sides.sort((a, b) => (a.text || a).localeCompare(b.text || b));
-
-            // Populate Game Modes
-            modes.forEach(m => {
-                let text = m.text || m;
-                let op = document.createElement('option');
-                op.value = text;
-                op.innerText = text;
-                mSel.appendChild(op);
-            });
-
-            // Populate Side Quests
-            sides.forEach(s => {
-                let text = s.text || s;
-                let op = document.createElement('option');
-                op.value = text;
-                op.innerText = text;
-                sSel.appendChild(op);
-            });
-        }
+    // The folder and title of a built-in card (follows renames and folder changes)
+    function getBuiltinRoll(id) {
+        const r = (window.playRolls || []).find(x => x.id === id) || DEFAULT_PLAY_ROLLS.find(x => x.id === id);
+        return { label: r.label, source: getRollSource(r) };
     }
-}
+
+    // Rebuilt whenever the Library changes, so new and renamed games show up without a refresh
+    function populateDropdowns() {
+        [['mode', 'sel-m-'], ['side', 'sel-s-']].forEach(([id, prefix]) => {
+            const roll = getBuiltinRoll(id);
+            const names = [...new Set(getRollEntries(roll.source).map(e => e.text))]
+                .sort((a, b) => a.localeCompare(b));
+
+            for (let i = 0; i < 5; i++) {
+                const sel = document.getElementById(prefix + i);
+                if (!sel) continue;
+
+                const saved = window.recState?.details?.[i]?.[id] || '';
+                /* keep a saved pick selectable even if that game was renamed or removed */
+                const options = saved && !names.includes(saved) ? [saved, ...names] : names;
+                const signature = JSON.stringify([roll.label, options]);
+                if (sel._signature === signature) continue;
+
+                sel._signature = signature;
+                sel.innerHTML = `<option value="">${escPlay(roll.label)}</option>` +
+                    options.map(t => `<option value="${escPlay(t)}">${escPlay(t)}</option>`).join('');
+                sel.value = saved;
+            }
+        });
+    }
 
     window.updateGameDetail = function(idx, type) {
         let val = document.getElementById(`sel-${type==='mode'?'m':'s'}-${idx}`).value;
         db.ref(`record/details/${idx}/${type}`).set(val);
         
-        const list = getList(type==='mode'?'gameModes':'sides');
-        const match = list.find(x => x.text === val);
+        const match = getRollEntries(getBuiltinRoll(type).source).find(x => x.text === val);
         db.ref('dashboard').update({ [type]: val, [`${type}Note`]: match?.note || "" });
     };
 
@@ -3747,7 +3745,9 @@ window.toggleX3 = function() {
             payload.points = (pts === undefined || pts === null) ? "" : pts;
             payload.sp = (sp === undefined || sp === null) ? "" : sp;
         } else {
-            payload.dashSnapshot = window.dashState;
+            /* everything on the board except the roll animation data */
+            const { roll, ...board } = window.dashState || {};
+            payload.dashSnapshot = board;
         }
 
         let count = settings.format === 'BO3' ? 3 : 5;

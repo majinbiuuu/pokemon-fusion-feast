@@ -1,4 +1,4 @@
-/* chat-manager.js  v2.0 */
+/* chat-manager.js  v2.1 */
 /* Desktop chat: General + Improvements (synced), Local (this browser only).
    Unread bubbles, resizable + remembered window, no auto-deleting of history. */
 
@@ -75,6 +75,28 @@ function getChatPath(room) { return (CHAT_ROOMS[room] || CHAT_ROOMS.general).pat
 function getChatRoomLabel(room) { return (CHAT_ROOMS[room] || CHAT_ROOMS.general).label; }
 function isLocalRoom(room) { return !!(CHAT_ROOMS[room] || CHAT_ROOMS.general).local; }
 
+/* -------------------------------------------------- shared clock
+   Every PC clock is a little off, so a message stamped with the sender's own clock can land above
+   an older one. Firebase builds each message key from the SERVER's time, so the key gives one clock
+   that is the same for everyone. It also corrects messages that were already saved with a wrong time. */
+let chatServerOffset = 0;
+function chatNow() { return Date.now() + chatServerOffset; }
+
+const CHAT_PUSH_CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
+function chatKeyTime(key) {
+    if (!/^-[-\w]{19}$/.test(key || '')) return 0;
+    let t = 0;
+    for (let i = 0; i < 8; i++) t = t * 64 + CHAT_PUSH_CHARS.indexOf(key[i]);
+    return t;
+}
+
+function chatListFromSnapshot(v) {
+    return Object.entries(v || {})
+        .filter(([, m]) => m && typeof m === 'object' && m.text)
+        .map(([k, m]) => ({ ...m, _k: k, timestamp: chatKeyTime(k) || Number(m.timestamp) || 0 }))
+        .sort((a, b) => (a.timestamp - b.timestamp) || (a._k < b._k ? -1 : 1));
+}
+
 /* -------------------------------------------------- setup */
 function initChatSystem() {
     const out = document.getElementById('chat-output');
@@ -84,6 +106,8 @@ function initChatSystem() {
     chatState.cache.local = getLocalChatMessages();
 
     if (window.db) {
+        window.db.ref('.info/serverTimeOffset').on('value', snap => { chatServerOffset = Number(snap.val()) || 0; });
+
         window.db.ref('config').on('value', snap => {
             const c = snap.val() || {};
             chatState.names.p1 = c.p1Name || 'ALB';
@@ -93,11 +117,7 @@ function initChatSystem() {
 
         CHAT_REMOTE_ROOMS.forEach(room => {
             window.db.ref(getChatPath(room)).on('value', snap => {
-                const v = snap.val() || {};
-                chatState.cache[room] = Object.entries(v)
-                    .filter(([, m]) => m && typeof m === 'object' && m.text)
-                    .map(([k, m]) => ({ ...m, _k: k }))
-                    .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+                chatState.cache[room] = chatListFromSnapshot(snap.val());
                 chatState.ready[room] = true;
                 maybeInitChatBaselines();
                 if (room === window.currentChatRoom) {
@@ -199,7 +219,7 @@ function chatLatestTs(room) { const l = chatState.cache[room]; return l.length ?
 function maybeInitChatBaselines() {
     if (!chatState.remoteReadsLoaded) return;
     CHAT_REMOTE_ROOMS.forEach(room => {
-        if (chatState.ready[room] && !hasChatLastRead(room)) setChatLastRead(room, chatLatestTs(room) || Date.now(), true);
+        if (chatState.ready[room] && !hasChatLastRead(room)) setChatLastRead(room, chatLatestTs(room) || chatNow(), true);
     });
 }
 
@@ -306,7 +326,7 @@ function updateChatRoomUI() {
 
 /* -------------------------------------------------- rendering */
 function chatDayLabel(d) {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const today = new Date(chatNow()); today.setHours(0, 0, 0, 0);
     const day = new Date(d); day.setHours(0, 0, 0, 0);
     const diff = Math.round((today - day) / 86400000);
     if (diff === 0) return 'Today';
@@ -323,9 +343,17 @@ function chatLinkify(escaped) {
     return escaped.replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
 }
 
+// p1 / p2 for a message. Older messages have no role field, so check the sender id too.
+function chatRoleOf(m) {
+    if (m.role === 'p1' || m.role === 'p2') return m.role;
+    const fromId = /::(p1|p2)$/.exec(String(m.senderId || ''));
+    return fromId ? fromId[1] : null;
+}
+
 function chatSenderOf(m) {
     if (m.localOnly) return { id: 'local', name: 'Note', color: 'var(--accent)' };
-    if (m.role === 'p1' || m.role === 'p2') return { id: m.role, name: chatNameForRole(m.role), color: chatColorForRole(m.role) };
+    const role = chatRoleOf(m);
+    if (role) return { id: role, name: chatNameForRole(role), color: chatColorForRole(role) };
     return { id: m.senderId || m.name || 'guest', name: m.name || 'Guest', color: chatSafeColor(m.color, '#bbbbbb') };
 }
 
@@ -378,7 +406,7 @@ function renderChat(opts = {}) {
         const fullTime = ts ? d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 
         html += `
-            <div class="chat-row ${own ? 'self' : 'other'}${grouped ? ' grouped' : ''}${m.localOnly ? ' local-note' : ''}${ts > prevMax ? ' fresh' : ''}">
+            <div class="chat-row ${s.id === 'p1' ? 'other' : s.id === 'p2' ? 'self' : own ? 'self' : 'other'}${grouped ? ' grouped' : ''}${m.localOnly ? ' local-note' : ''}${ts > prevMax ? ' fresh' : ''}" style="--msg-color:${s.color}">
                 ${grouped ? '' : `<div class="chat-meta">${own && !m.localOnly ? '' : `<span class="chat-name" style="color:${s.color}">${escapeHtml(s.name)}</span>`}<span class="chat-time">${escapeHtml(formatChatTime(ts))}</span></div>`}
                 <div class="chat-bubble" title="${escapeHtml(fullTime)}">${chatLinkify(escapeHtml(m.text))}</div>
             </div>`;
@@ -478,7 +506,7 @@ window.sendMessage = function() {
                 name: user.name,
                 color: user.color,
                 text,
-                timestamp: Date.now(),
+                timestamp: firebase.database.ServerValue.TIMESTAMP,
                 senderId: chatSenderKey(),
                 role: chatMyRole(),
                 device: 'desktop'

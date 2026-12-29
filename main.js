@@ -243,10 +243,7 @@ window.addEventListener('message', (event) => {
 
     // TRACK SYNC
     if (event.data && event.data.type === 'TRACK_UPDATE') {
-        const titleEl = document.getElementById('np-title-top');
-        const imgEl = document.getElementById('np-img-top');
-        if(titleEl) titleEl.innerText = event.data.title || "System Ready";
-        if(imgEl && event.data.img) imgEl.src = event.data.img;
+        window.updateMiniPlayerArt(event.data.img, event.data.title);
     }
 
     // PLAY STATE SYNC
@@ -256,6 +253,7 @@ window.addEventListener('message', (event) => {
             btn.innerHTML = (event.data.state === 'playing') 
                 ? '<span class="material-icons">pause</span>' 
                 : '<span class="material-icons">play_arrow</span>';
+            btn.setAttribute('aria-label', event.data.state === 'playing' ? 'Pause' : 'Play');
         }
     }
 
@@ -373,7 +371,9 @@ document.addEventListener('DOMContentLoaded', function() {
         slot.appendChild(nameDiv);
     };
 
-     const savedVol = Math.max(0, Math.min(100, parseInt(localStorage.getItem('music_vol') || '100', 10) || 100));
+    // 0 is a valid saved volume (muted), so only fall back to 100 when nothing usable is stored
+    const storedVol = parseInt(localStorage.getItem('music_vol'), 10);
+    const savedVol = Number.isNaN(storedVol) ? 100 : Math.max(0, Math.min(100, storedVol));
     const topSlider = document.getElementById('top-vol-slider');
 
     if (topSlider) {
@@ -389,11 +389,71 @@ document.addEventListener('DOMContentLoaded', function() {
         }, { once: true });
     }
 
+    initVolumePopover();
+
     observeColumn('slots-alb');
     observeColumn('slots-biu');
 });
 
 // --- 4. MEDIA CONTROLS ---
+
+// Mini player thumbnail. There is no text in the player, so the song name lives in the tooltip.
+window.updateMiniPlayerArt = function(img, title) {
+    const widget = document.getElementById('np-widget');
+    const imgEl = document.getElementById('np-img-top');
+    const art = document.getElementById('np-art');
+    if (!widget || !imgEl) return;
+
+    if (art) art.title = img && title ? `${title} (open Music)` : 'Open Music';
+    if (!img) {
+        widget.classList.remove('has-art');
+        imgEl.removeAttribute('src');
+        return;
+    }
+    if (imgEl.getAttribute('src') === img) return;
+    imgEl.onload = () => widget.classList.add('has-art');
+    imgEl.onerror = () => widget.classList.remove('has-art');
+    imgEl.src = img;
+};
+
+window.openMusicTab = function() {
+    const tab = document.querySelector('.tab[data-id="tab-music"]');
+    if (tab) tab.click();
+};
+
+// Volume slider drops down on hover or keyboard focus, and stays open while it is being dragged.
+function initVolumePopover() {
+    const wrap = document.getElementById('top-vol');
+    const slider = document.getElementById('top-vol-slider');
+    if (!wrap || !slider) return;
+
+    let closeTimer = null, inside = false, dragging = false;
+    const open = () => { clearTimeout(closeTimer); wrap.classList.add('open'); };
+    const closeSoon = () => {
+        clearTimeout(closeTimer);
+        closeTimer = setTimeout(() => {
+            if (!inside && !dragging) wrap.classList.remove('open');
+        }, 220);
+    };
+
+    wrap.addEventListener('pointerenter', () => { inside = true; open(); });
+    wrap.addEventListener('pointerleave', () => { inside = false; closeSoon(); });
+    slider.addEventListener('pointerdown', () => { dragging = true; });
+    ['pointerup', 'pointercancel'].forEach(evt => window.addEventListener(evt, () => {
+        if (!dragging) return;
+        dragging = false;
+        closeSoon();
+    }));
+    wrap.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) open(); });
+    wrap.addEventListener('focusout', closeSoon);
+
+    // Scroll over the icon or the slider to nudge the volume
+    wrap.addEventListener('wheel', e => {
+        e.preventDefault();
+        window.sendVolume(Number(slider.value) + (e.deltaY < 0 ? 5 : -5));
+    }, { passive: false });
+}
+
 window.mediaAction = function(action) {
     const frame = document.getElementById('frame-music');
     if(frame && frame.contentWindow) {
@@ -429,6 +489,12 @@ window.toggleTopMute = function() {
 };
 
 window.updateTopVolIcon = function(val) {
+    // Keep the slider and its filled part in step, wherever the change came from
+    const slider = document.getElementById('top-vol-slider');
+    if (slider) {
+        if (Number(slider.value) !== Number(val)) slider.value = val;
+        slider.style.setProperty('--vol', val + '%');
+    }
     const icon = document.getElementById('top-vol-icon');
     if(!icon) return;
     if(val == 0) icon.innerText = "volume_off";
