@@ -313,3 +313,53 @@ window.switchTab = function(viewId, btn) {
     // Sync Presence
     if(window.updatePresence) window.updatePresence();
 };
+
+// --- 6. SEND A WHOLE COLUMN TO THE BATTLE TAB ---
+window.battleSendBusy = {};
+
+// Sends one Pokemon and waits for battle.html to answer
+function addOneToBattle(name) {
+    return new Promise(resolve => {
+        const frame = document.getElementById('frame-battle');
+        if (!frame || !frame.contentWindow) return resolve(false);
+
+        const requestId = 'col-' + Date.now() + '-' + Math.random();
+        const done = ok => {
+            clearTimeout(timer);
+            window.removeEventListener('message', onReply);
+            resolve(ok);
+        };
+        const onReply = e => {
+            const d = e.data;
+            if (d && d.type === 'BATTLE_ADD_RESULT' && d.requestId === requestId) done(!!d.ok);
+        };
+        const timer = setTimeout(() => done(false), 15000);
+
+        window.addEventListener('message', onReply);
+        frame.contentWindow.postMessage({ type: 'ADD_TO_BATTLE', name, requestId }, '*');
+    });
+}
+
+// Returns true only if every Pokemon in the column was added
+window.sendColumnToBattle = async function(side, btn) {
+    if (window.battleSendBusy[side]) return false;
+    const team = window.getColumnState(side).filter(Boolean);
+
+    window.battleSendBusy[side] = true;
+    if (btn) { btn.classList.remove('sent', 'failed'); btn.classList.add('sending'); }
+
+    let added = 0;
+    // Battle puts new cards on top, so send last-to-first to keep the column order
+    for (let i = team.length - 1; i >= 0; i--) {
+        if (await addOneToBattle(team[i].name || team[i].id)) added++;
+    }
+
+    const ok = team.length > 0 && added === team.length;
+    window.battleSendBusy[side] = false;
+    if (btn) {
+        btn.classList.remove('sending');
+        btn.classList.add(ok ? 'sent' : 'failed');
+        setTimeout(() => btn.classList.remove('sent', 'failed'), 1500);
+    }
+    return ok;
+};
