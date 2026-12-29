@@ -2526,3 +2526,73 @@ html.page-zoomed .col-c .tab-content > iframe {
     .top-score-box::after,
     .ts-score.bump { animation: none !important; }
 }
+
+/* ===================== COLUMNS: fit any screen height ===================== */
+/* ===================== COLUMNS: fit any screen height ===================== */
+@media (min-width: 801px) {
+    .stage { grid-template-rows: minmax(0, 1fr); }
+    .stage .col-p:not(.collapsed-view) {
+        align-self: start;          /* card ends right under the buttons */
+        height: auto;
+        min-height: 0;
+        max-height: 100%;
+        box-sizing: border-box;
+        overflow: hidden;
+        gap: clamp(4px, 1vh, 10px);
+    }
+    .col-p:not(.collapsed-view) .slot-list { flex: 0 1 auto; min-height: 0; gap: clamp(3px, 1vh, 10px); }
+    .col-p:not(.collapsed-view) .slot { flex: 0 1 var(--slot-h, 110px); min-height: 0; }
+    .col-p:not(.collapsed-view) .slot img { position: absolute; inset: 0; margin: auto; height: 90%; max-width: 90%; }
+}
+.col-p .ctrl-row, .col-actions { flex: 0 0 auto; }
+
+/* ===================== COLUMNS: Clear + Battle row ===================== */
+.col-actions { display: flex; align-items: stretch; gap: 6px; height: 38px; }
+.col-actions .col-btn.clear-btn { flex: 1; width: auto; height: 100%; margin: 0; padding: 0; }
+.col-battle-btn {
+    flex: 0 0 38px;
+    height: 100%;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--accent);
+    cursor: pointer;
+    transition: 0.18s;
+}
+.col-battle-btn svg { width: 19px; height: 19px; }
+.col-battle-btn:hover { background: var(--accent); border-color: var(--accent); color: #000; }
+.col-battle-btn.sending { opacity: 0.6; cursor: progress; animation: colPulse 0.8s ease infinite alternate; }
+.col-battle-btn.sent { background: var(--accent); color: #000; }
+.col-battle-btn.failed { background: var(--red); border-color: var(--red); color: #fff; }
+@keyframes colPulse { to { opacity: 1; } }
+.col-p.collapsed-view .col-actions { display: none; }
+
+/* ===================== COLUMNS: Clear + Battle row ===================== */
+.col-actions { display: flex; gap: 6px; }
+.col-actions .col-btn.clear-btn { flex: 1; width: auto; margin: 0; }
+.col-battle-btn {
+    flex: 0 0 42px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--accent);
+    cursor: pointer;
+    transition: 0.18s;
+}
+.col-battle-btn svg { width: 19px; height: 19px; }
+.col-battle-btn:hover { background: var(--accent); border-color: var(--accent); color: #000; }
+.col-battle-btn.sending { opacity: 0.6; cursor: progress; animation: colPulse 0.8s ease infinite alternate; }
+.col-battle-btn.sent { background: var(--accent); color: #000; }
+.col-battle-btn.failed { background: var(--red); border-color: var(--red); color: #fff; }
+@keyframes colPulse { to { opacity: 1; } }
+.col-p.collapsed-view .col-actions { display: none; }
