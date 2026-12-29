@@ -19,26 +19,34 @@
   .peer-interactive {
       border-color: var(--peer-color) !important;
       box-shadow: 0 0 15px var(--peer-color) !important;
-      z-index: 100;
-      position: relative;
       transition: box-shadow 0.2s, border-color 0.2s;
   }
+  /* No z-index here on purpose: a highlighted card must never rise above an open dropdown */
 
   /* PANEL */
-  .control-panel { background: rgba(8, 8, 8, 0.95); border: 1px solid #333; border-radius: 12px; padding: 10px 15px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 10px 40px rgba(0,0,0,0.8); backdrop-filter: blur(10px); position: relative; z-index: 10; margin-bottom: 20px; }
+  .control-panel { background: rgba(8, 8, 8, 0.95); border: 1px solid #333; border-radius: 12px; padding: 10px 15px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 10px 40px rgba(0,0,0,0.8); backdrop-filter: blur(10px); position: relative; z-index: 50; margin-bottom: 20px; }
   .cp-row { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; position: relative; }
   .cp-row.bottom { justify-content: space-between; margin-top: 5px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); align-items: center; min-height: 45px; }
+
+  .cp-row.top { padding: 0 90px; }
+
+  /* POOL COUNTER */
+  .pool-pill { height: 30px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 6px; border: 1px solid #444; color: #aaa; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }
+  .pool-pill b { color: #fff; font-size: 14px; }
+  .pool-pill.low { border-color: #ffaa33; } .pool-pill.low b { color: #ffaa33; }
+  .pool-pill.empty { border-color: #ff4444; } .pool-pill.empty b { color: #ff4444; }
 
   /* DROPDOWNS */
   .dd-wrapper { position: relative; display: inline-block; flex: 1; min-width: 120px; max-width: 180px; } 
   .dd-btn { background: #050505; color: #fff; border: 1px solid var(--theme-green); padding: 6px 10px; border-radius: 6px; font-weight: 700; text-transform: uppercase; cursor: pointer; font-size: 13px; box-shadow: 0 0 5px var(--theme-green); width: 100%; box-sizing: border-box; text-align: left; display: flex; justify-content: space-between; align-items: center; transition: 0.2s; }
   .dd-btn:hover { background: #151515; box-shadow: 0 0 15px var(--theme-green); }
   .arrow-down { font-size: 10px; color: var(--theme-green); }
-  .dd-menu { display: none; position: absolute; top: 105%; left: 0; width: 100%; max-height: 350px; overflow-y: auto; background: #0a0a0a; border: 1px solid #333; border-radius: 6px; box-shadow: 0 10px 40px #000; z-index: 2000; padding: 4px; box-sizing: border-box; }
+  .dd-menu { display: none; position: absolute; top: 105%; left: 0; width: 100%; max-height: 400px; overflow-y: auto; background: #0a0a0a; border: 1px solid #333; border-radius: 6px; box-shadow: 0 10px 40px #000; z-index: 2000; padding: 4px; box-sizing: border-box; }
   .dd-menu.show { display: block; }
   .dd-item { display: flex; align-items: center; padding: 8px; cursor: pointer; border-radius: 4px; font-size: 13px; font-weight: 600; color: #aaa; transition: 0.1s; text-align: left; }
   .dd-item:hover { background: #222; color: #fff; }
   .dd-item.selected { background: rgba(255, 255, 255, 0.1); color: var(--theme-green); }
+  .dd-head { margin: 6px 4px 2px; padding: 8px 4px 2px; border-top: 1px solid #333; font-size: 10px; font-weight: 700; letter-spacing: 1px; color: #888; text-transform: uppercase; text-align: left; }
   .dd-box { width: 12px; height: 12px; border: 1px solid #555; border-radius: 2px; margin-right: 8px; display: flex; align-items: center; justify-content: center; font-size: 10px; }
   .dd-item.selected .dd-box { background: var(--theme-green); border-color: var(--theme-green); color: #000; font-weight: bold; }
   .dd-item.selected .dd-box::after { content: '\2713'; }
@@ -65,10 +73,6 @@
   .toggle-btn:hover { background: rgba(255, 255, 255, 0.1); }
   .toggle-btn.active { background: var(--theme-green); color: #000; box-shadow: 0 0 10px var(--theme-green); }
     
-  /* MEGAMIND SUB-FILTER (only visible when Megamind is on) */
-  .sub-toggle { height: 22px; padding: 2px 8px; font-size: 10px; border-radius: 5px; margin-left: -4px; opacity: 0.9; }
-  .sub-toggle.hidden { display: none; }
-
   /* CENTER NAV */
   .gen-wrapper-center { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; }
   .nav-arrow { background: #111; border: 1px solid #444; color: #888; width: 36px; height: 36px; border-radius: 6px; cursor: pointer; font-weight: 900; font-size: 16px; transition: 0.2s; display:flex; align-items:center; justify-content:center; }
@@ -83,7 +87,7 @@
   .action-btn:hover { border-color: #fff; color: #fff; background: #222; transform: translateY(-2px); }
   
   /* TAGS */
-  #active-tags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 400px; margin-left: auto; }
+  #active-tags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(50% - 180px); margin-left: auto; }
   .tag { background: rgba(0,0,0,0.9); border: 1px solid var(--theme-green); color: var(--theme-green); padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; pointer-events: auto; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.6); animation: popIn 0.2s ease-out; }
   .tag-x { font-size: 11px; cursor: pointer; opacity: 0.6; } .tag-x:hover { opacity: 1; } .tag-x::after { content: '\2715'; } 
   @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -91,6 +95,7 @@
   /* GRID */
   /* --- DYNAMIC GRID SIZING --- */
   #gen-grid { 
+      position: relative; z-index: 0; isolation: isolate; /* keeps every card below the control panel */
       display: flex; justify-content: center; gap: 15px; flex-wrap: wrap; padding-bottom: 60px;
       
       /* Default sizes for 11+ items */
@@ -140,7 +145,35 @@
       font-size: var(--type-s); /* This now auto-calculates based on name size */
   }
 
-  .shiny-star { position: absolute; top: 10px; right: 10px; font-size: 14px; color: #ffff00; text-shadow: 0 0 5px orange; animation: sparkle 2s infinite; }
+  /* Cards deal in one after another on a new generation */
+  .poke-card.deal { animation: dealIn 0.35s cubic-bezier(.2,.9,.3,1.2) backwards; animation-delay: var(--deal-delay, 0ms); }
+  @keyframes dealIn { from { opacity: 0; transform: translateY(24px) scale(0.85); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .poke-card.deal { animation: none; } }
+
+  /* Reroll one card */
+  .reroll-btn { position: absolute; top: 6px; left: 6px; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #444; background: rgba(0,0,0,0.6); color: #aaa; font-size: 15px; font-weight: 900; line-height: 1; cursor: pointer; opacity: 0; transition: 0.2s; }
+  .poke-card:hover .reroll-btn, .reroll-btn:focus-visible { opacity: 1; }
+  .reroll-btn:hover { color: #000; background: var(--theme-green); border-color: var(--theme-green); }
+  @media (hover: none) { .reroll-btn { opacity: 0.8; } }
+
+  /* Send to battle tab */
+    .battle-btn { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 6px; border: 1px solid #444; background: rgba(0,0,0,0.6); color: #aaa; cursor: pointer; opacity: 0; transition: 0.2s; }
+  .battle-btn svg { width: 18px; height: 18px; display: block; pointer-events: none; }
+  .poke-card:hover .battle-btn, .battle-btn:focus-visible, .battle-btn.sent, .battle-btn.failed { opacity: 1; }
+  @media (hover: none) { .battle-btn { opacity: 0.8; } }
+  .battle-btn:hover { color: #000; background: var(--theme-green); border-color: var(--theme-green); }
+  .poke-card .battle-btn.sending { opacity: 0.5; cursor: wait; }
+  .battle-btn.sent { color: #000; background: #33dd77; border-color: #33dd77; }
+  .battle-btn.failed { color: #fff; background: #cc3333; border-color: #cc3333; }
+
+  @media (max-width: 820px) {
+      .cp-row.top { padding: 40px 0 0; }
+      .cp-row.bottom { flex-direction: column; }
+      .gen-wrapper-center { position: static; transform: none; order: -1; }
+      #active-tags { max-width: 100%; margin: 0; justify-content: center; }
+  }
+
+  .shiny-star { position: absolute; top: 10px; right: 42px; font-size: 14px; color: #ffff00; text-shadow: 0 0 5px orange; animation: sparkle 2s infinite; }
   .shiny-star::after { content: '\2726'; }
   @keyframes sparkle { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:0.5;transform:scale(1.2);} }
 
@@ -201,16 +234,16 @@
   <div class="control-panel">
     <button class="local-toggle" id="btn-local" onclick="toggleLocalMode()">SHARED</button>
 
-    <div class="cp-row">
+    <div class="cp-row top">
       <div class="dd-wrapper"><div class="dd-btn" id="dd-btn-gen" onclick="toggleDD('gen')">GENERATIONS <span class="arrow-down">&#9660;</span></div><div class="dd-menu" id="dd-gen"></div></div>
       <div class="dd-wrapper"><div class="dd-btn" id="dd-btn-type" onclick="toggleDD('type')">TYPES <span class="arrow-down">&#9660;</span></div><div class="dd-menu" id="dd-type"></div></div>
       <div class="dd-wrapper"><div class="dd-btn" id="dd-btn-color" onclick="toggleDD('color')">COLORS <span class="arrow-down">&#9660;</span></div><div class="dd-menu" id="dd-color"></div></div>
+      <div class="dd-wrapper"><div class="dd-btn" id="dd-btn-cat" onclick="toggleDD('cat')">CATEGORY <span class="arrow-down">&#9660;</span></div><div class="dd-menu" id="dd-cat"></div></div>
       <div class="amount-box"><button class="amt-btn" id="btn-amt-sub" onclick="modAmt(-1)">-</button><span class="amt-val" id="amt-display">6</span><button class="amt-btn" id="btn-amt-add" onclick="modAmt(1)">+</button></div>
     </div>
 
     <div class="cp-row">
-        <button class="toggle-btn" id="btn-mega" onclick="toggleSetting('mega')"><span>&#9673;</span> MEGAMIND</button>
-      <button class="toggle-btn sub-toggle active hidden" id="btn-noZA" onclick="toggleSetting('noZA')" title="When on, Megas introduced in Legends: Z-A are excluded">&#10006; Z-A MEGAS</button>
+      <button class="toggle-btn" id="btn-mega" onclick="toggleSetting('mega')"><span>&#9673;</span> MEGAMIND</button>
       <button class="toggle-btn active" id="btn-dupes" onclick="toggleSetting('dupes')"><span>&ne;</span> NO DUPES</button>
       <button class="toggle-btn active" id="btn-evolved" onclick="toggleSetting('evolved')"><span>&#11014;</span> EVOLVED</button>
       
@@ -220,10 +253,11 @@
         type="text"
         class="search-input"
         id="search-input"
-        placeholder="Name, move, ability, color, gen..."
-        oninput="handleSearch(this.value)"
+        placeholder="Name, move, ability, legendary..."
+        oninput="queueSearch(this.value)"
     >
 </div>
+      <div class="pool-pill" id="pool-pill" title="Pokemon that can still be generated with these filters">POOL <b id="pool-count">-</b></div>
     </div>
 
     <div class="cp-row bottom">
@@ -251,6 +285,31 @@
   var TYPES = [ {v:'fire',t:'🔥 Fire'}, {v:'water',t:'💧 Water'}, {v:'grass',t:'🍃 Grass'}, {v:'electric',t:'⚡ Electric'}, {v:'psychic',t:'🔮 Psychic'}, {v:'ice',t:'❄️ Ice'}, {v:'dragon',t:'🐉 Dragon'}, {v:'dark',t:'🌑 Dark'}, {v:'fairy',t:'🎀 Fairy'}, {v:'normal',t:'🙂 Normal'}, {v:'fighting',t:'🥊 Fighting'}, {v:'flying',t:'🌪️ Flying'}, {v:'poison',t:'💀 Poison'}, {v:'ground',t:'🌎 Ground'}, {v:'rock',t:'🏔️ Rock'}, {v:'bug',t:'🦗 Bug'}, {v:'ghost',t:'👻 Ghost'}, {v:'steel',t:'⚙️ Steel'} ];
   var COLORS = ['Black','Blue','Brown','Gray','Green','Pink','Purple','Red','White','Yellow'];
 var GENS = [ {v:'1',t:'Gen 1 - Kanto'},{v:'2',t:'Gen 2 - Johto'},{v:'3',t:'Gen 3 - Hoenn'}, {v:'4',t:'Gen 4 - Sinnoh'},{v:'5',t:'Gen 5 - Unova'},{v:'6',t:'Gen 6 - Kalos'}, {v:'7',t:'Gen 7 - Alola'},{v:'8',t:'Gen 8 - Galar'},{v:'9',t:'Gen 9 - Paldea'} ];
+// Category filter. Uses National Dex numbers, so forms and megas are covered automatically.
+var CATS = [ {v:'legendary',t:'⭐ Legendary'}, {v:'box',t:'👑 Box Legendary'}, {v:'mythical',t:'✨ Mythical'}, {v:'pseudo',t:'💪 Pseudo-Legendary'}, {v:'ultrabeast',t:'🌀 Ultra Beast'}, {v:'paradox',t:'⏳ Paradox'}, {v:'starter',t:'🎒 Starter'}, {v:'regular',t:'🚫 No Specials'} ];
+// Exclusions at the bottom of the CATEGORY menu. These are on/off settings, not categories.
+var EXCLUDES = [ {k:'noForms',t:'No Alt Forms'}, {k:'noZAMega',t:'No Z-A Mega'} ];
+var CAT_NUMS = {
+  // a pair such as [377,384] is an inclusive range
+  legendary: [[144,146],150,[243,245],249,250,[377,384],[480,488],[638,646],[716,718],772,773,[785,792],800,[888,892],[894,898],905,[1001,1004],1007,1008,[1014,1017],1024],
+  box: [150,249,250,[382,384],483,484,487,643,644,646,[716,718],[789,792],800,[888,890],898,1007,1008,1024],
+  mythical: [151,251,385,386,[489,494],[647,649],[719,721],801,802,[807,809],893,1025],
+  pseudo: [149,248,373,376,445,635,706,784,887,998],
+  ultrabeast: [[793,799],[803,806]],
+  paradox: [[984,995],[1005,1010],[1020,1023]],
+  starter: [[1,9],[152,160],[252,260],[387,395],[495,503],[650,658],[722,730],[810,818],[906,914]]
+};
+
+// Alternate forms in the pool unless "No Alt Forms" is ticked (cosmetic and mid-battle forms are left out)
+var ALT_FORMS = [
+  'kyogreprimal','groudonprimal','deoxysattack','deoxysdefense','deoxysspeed','wormadamsandy','wormadamtrash',
+  'rotomheat','rotomwash','rotomfrost','rotomfan','rotommow','dialgaorigin','palkiaorigin','giratinaorigin','shayminsky',
+  'tornadustherian','thundurustherian','landorustherian','enamorustherian','kyuremblack','kyuremwhite','floetteeternal','meowsticf',
+  'zygarde10','hoopaunbound','oricoriopompom','oricoriopau','oricoriosensu','lycanrocmidnight','lycanrocdusk',
+  'necrozmaduskmane','necrozmadawnwings','toxtricitylowkey','indeedeef','zaciancrowned','zamazentacrowned',
+  'urshifurapidstrike','calyrexice','calyrexshadow','ursalunabloodmoon','basculegionf','oinkolognef',
+  'ogerponwellspring','ogerponhearthflame','ogerponcornerstone'
+];
 var SHINY_MAP = { 'charizard':'black','greninja':'black','rayquaza':'black','haxorus':'black','gyarados':'red','metagross':'silver','umbreon':'blue','psyduck':'blue','ponyta':'blue','mew':'blue','ditto':'blue','wooloo':'black','cetitan':'black','koraidon':'black', 'ninetalesalola':'white','miraidon':'white' };
 var COLOR_OVERRIDE = { 'ironbundle': ['white','blue'], 'ninetalesalola': ['white','blue'] };
 
@@ -259,8 +318,18 @@ var RAW_DB = {};
 var ALL_KEYS = [];
 var GLOBAL_SEEN = [];
 var USED_IDS = [];
-var FILTERS = { gen:[], type:[], color:[] };
-var SETTINGS = { mega:false, evolved:true, dupes:true, noZA:true };
+var FILTERS = emptyFilters();
+var SETTINGS = normalizeSettings();
+var CURRENT_TEAM = [];      // what the grid is showing
+var SHOWING_SEARCH = false; // search results cannot be rerolled
+
+function emptyFilters() { return { gen:[], type:[], color:[], cat:[] }; }
+
+// Firebase drops empty lists, so put them back
+function normalizeFilters(f) {
+  f = f || {};
+  return { gen: f.gen || [], type: f.type || [], color: f.color || [], cat: f.cat || [] };
+}
 
 // Original megas (X/Y + ORAS). Any mega NOT in this list is treated as a Legends Z-A mega.
 var CLASSIC_MEGAS = [
@@ -274,22 +343,35 @@ var CLASSIC_MEGAS = [
   'garchompmega','lucariomega','abomasnowmega','gallademega','audinomega','dianciemega'
 ];
 
-// Fills in any setting missing from older saved data (so noZA defaults to ON)
+// Fills in any setting missing from older saved data with its default
 function normalizeSettings(s) {
   s = s || {};
   if (s.mega === undefined) s.mega = false;
   if (s.evolved === undefined) s.evolved = true;
   if (s.dupes === undefined) s.dupes = true;
-  if (s.noZA === undefined) s.noZA = true;
+  if (s.noForms === undefined) s.noForms = false;   // alternate forms are in the pool by default
+  if (s.noZAMega === undefined) s.noZAMega = true;  // Z-A megas are left out by default
+  delete s.noZA; delete s.forms;                    // old names, no longer used
   return s;
 }
 var HISTORY = []; var HIST_PTR = -1;
-var AMT_OPTS = [1,2,3,6,10,25,50]; var AMT_IDX = 3;
+var AMT_OPTS = [1,2,3,5,6,10,25,50]; var AMT_IDX = AMT_OPTS.indexOf(6);
+
+// The amount is synced as the number itself (gen/qty), so editing AMT_OPTS never shifts a saved value
+function applyQty(qty) {
+  var idx = AMT_OPTS.indexOf(Number(qty));
+  if (idx > -1) AMT_IDX = idx;
+  document.getElementById('amt-display').innerText = AMT_OPTS[AMT_IDX];
+  schedulePoolCount();
+}
 
 var SHINY_ODDS = 0.01;
 var LEARNSET_DB = {};
 var LEARNSET_PROMISE = null;
 var SEARCH_REQUEST_ID = 0;
+var SEARCH_TIMER = null;
+var POOL_TIMER = null;
+var SPRITE_CACHE = {}; // remembers which image worked, so missing gifs are only tried once
 
   // ---------------------------
   // LOCAL MODE (PRIVATE VIEW)
@@ -348,41 +430,28 @@ var SEARCH_REQUEST_ID = 0;
 
   function refreshFromShared() {
     db.ref('gen/filters').once('value', snap => {
-      var val = snap.val() || { gen:[], type:[], color:[] };
-      FILTERS = val;
-      if(!FILTERS.gen) FILTERS.gen = [];
-      if(!FILTERS.type) FILTERS.type = [];
-      if(!FILTERS.color) FILTERS.color = [];
-      renderTags();
-      updateDropdownVisuals();
+      FILTERS = normalizeFilters(snap.val());
+      renderFilters();
     });
 
-        db.ref('gen/settings').once('value', snap => {
-      var val = snap.val();
-      if(val) {
-        SETTINGS = normalizeSettings(val);
-        updateSettingVisuals();
-      }
+    db.ref('gen/settings').once('value', snap => {
+      SETTINGS = normalizeSettings(snap.val());
+      updateSettingVisuals();
     });
 
-    db.ref('gen/amount').once('value', snap => {
-      var val = snap.val();
-      if(val !== null && val !== undefined) {
-        AMT_IDX = val;
-        document.getElementById('amt-display').innerText = AMT_OPTS[AMT_IDX];
-      }
-    });
+    db.ref('gen/qty').once('value', snap => applyQty(snap.val()));
 
     db.ref('gen/used').once('value', snap => {
-      var map = snap.val() || {};
-      USED_IDS = Object.keys(map);
+      USED_IDS = Object.keys(snap.val() || {}).map(toId);
       updateUsedVisuals();
     });
 
-    db.ref('gen/team').once('value', snap => {
-      var team = snap.val() || [];
-      renderGrid(team);
+    db.ref('gen/seen').once('value', snap => {
+      GLOBAL_SEEN = Object.keys(snap.val() || {});
+      schedulePoolCount();
     });
+
+    db.ref('gen/team').once('value', snap => applyRemoteTeam(snap.val(), true));
   }
 
   initDropdowns();
@@ -400,7 +469,7 @@ var SEARCH_REQUEST_ID = 0;
     ALL_KEYS = Object.keys(data).filter(k => data[k].num > 0);
     document.getElementById('gen-overlay').style.display = 'none';
     startSync();
-    setLocalMode(false);
+    schedulePoolCount();
     ensureLearnsetsLoaded();
 }).catch(e => { document.getElementById('gen-msg').innerText = "DATA ERROR"; });
 
@@ -415,6 +484,9 @@ var SEARCH_REQUEST_ID = 0;
       if (event.data && event.data.type === 'freePokemon') {
           freePokemonLocal(event.data.id);
       }
+      if (event.data && event.data.type === 'BATTLE_ADD_RESULT') {
+          finishBattleSend(event.data.requestId, event.data.ok);
+      }
       // --- PRESENCE SYNC (DYNAMIC COLOR) ---
       if(event.data.type === 'PEER_INTERACTION') {
           handlePeerInteraction(event.data);
@@ -426,10 +498,17 @@ var SEARCH_REQUEST_ID = 0;
   document.body.addEventListener('mouseover', reportInteraction);
   document.body.addEventListener('click', reportInteraction);
 
+  var LAST_HOVER_ID = null;
   function reportInteraction(e) {
       // Find closest interactive element
       let t = e.target.closest('button, input, select, .dd-btn, .toggle-btn, .action-btn, .poke-card');
+      if (t && !t.id) t = t.closest('.poke-card');   // buttons on a card count as the card
       if (t && t.id) {
+          // Only report a hover when it moves to something new
+          if (e.type !== 'click') {
+              if (t.id === LAST_HOVER_ID) return;
+              LAST_HOVER_ID = t.id;
+          }
           window.parent.postMessage({
               type: 'INTERACTION_REPORT',
               id: t.id,
@@ -459,8 +538,71 @@ var SEARCH_REQUEST_ID = 0;
       }
   }
 
+  // "Flabébé" -> flabebe, "Ho-Oh" -> hooh, "Paldea-Combat" -> paldeacombat
   function toId(text) {
-    return (text || '').toString().toLowerCase().replace(/[^a-z0-9]+/g, '');
+    return (text || '').toString().toLowerCase()
+        .replace(/♀/g, 'f').replace(/♂/g, 'm')
+        .normalize('NFD').replace(/[^a-z0-9]+/g, '');
+}
+
+// Species id shared by all forms: marowakalola -> marowak
+function rootOf(idOrData) {
+    var p = typeof idOrData === 'string' ? RAW_DB[toId(idOrData)] : idOrData;
+    if (!p) return toId(idOrData);
+    return toId(p.baseSpecies || p.name);
+}
+
+// Showdown file names are "<species>-<form>", with every other dash removed:
+//   Ho-Oh -> hooh | Marowak-Alola -> marowak-alola | Tauros-Paldea-Combat -> tauros-paldeacombat | Charizard-Mega-X -> charizard-megax
+function getSpriteId(p) {
+    var base = toId(p.baseSpecies || p.name);
+    var forme = toId(p.forme);
+    return forme ? base + '-' + forme : base;
+}
+
+// Images to try, best first: animated form, static form, then the base species as a last resort
+function getSpriteUrls(p, shiny) {
+    var root = 'https://play.pokemonshowdown.com/sprites/';
+    var id = getSpriteId(p);
+    var base = rootOf(p);
+    var urls = [];
+    if (shiny) urls.push(root + 'ani-shiny/' + id + '.gif', root + 'gen5-shiny/' + id + '.png');
+    urls.push(root + 'ani/' + id + '.gif', root + 'gen5/' + id + '.png');
+    if (base !== id) urls.push(root + 'ani/' + base + '.gif', root + 'gen5/' + base + '.png');
+    return urls;
+}
+
+function loadSprite(img, p, shiny) {
+    var cacheKey = getSpriteId(p) + (shiny ? '|s' : '');
+    var urls = getSpriteUrls(p, shiny);
+    var i = SPRITE_CACHE[cacheKey] || 0;
+    img.onload = function() { SPRITE_CACHE[cacheKey] = i; };
+    img.onerror = function() {
+        i++;
+        if (i < urls.length) img.src = urls[i];
+        else img.onerror = null;
+    };
+    img.src = urls[i];
+}
+
+// ---------- CATEGORIES ----------
+function inCategory(p, cat) {
+    if (cat === 'regular') {
+        return !['legendary','mythical','pseudo','ultrabeast','paradox'].some(function(c) { return inCategory(p, c); });
+    }
+    return (CAT_NUMS[cat] || []).some(function(n) {
+        return Array.isArray(n) ? (p.num >= n[0] && p.num <= n[1]) : p.num === n;
+    });
+}
+
+// Never shown anywhere
+function isBannedKey(key) {
+    return key.includes('totem') || key.includes('eternamax') || key.includes('starter') || key.includes('gmax');
+}
+
+// Real regional forms only: skips cap Pikachu ("Pikachu-Alola") and Galarian Zen Mode
+function isRegionalForm(p) {
+    return /^(alola|galar|hisui|paldea)/i.test(p.forme || '') && !p.battleOnly && p.baseSpecies !== 'Pikachu';
 }
 
 function ensureLearnsetsLoaded() {
@@ -546,6 +688,9 @@ function matchesSearchToken(key, p, rawToken) {
         return getEffectiveGen(p).toString() === genMatch[1];
     }
 
+    var catId = { pseudolegendary:'pseudo', ultrabeasts:'ultrabeast', legendaries:'legendary', boxlegendary:'box', starters:'starter' }[tokenId] || tokenId;
+    if (CAT_NUMS[catId]) return inCategory(p, catId);
+
     var normalizedColor = (tokenId === 'grey') ? 'gray' : tokenId;
 
     if (isColorToken(tokenId)) {
@@ -588,44 +733,36 @@ function isSameTeam(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
 }
 
+// Show a team from the shared database and keep our own history pointer in step with it
+function applyRemoteTeam(team, force) {
+    team = team || [];
+    if (team.length === 0) { renderGrid([]); return; }
+
+    if (isSameTeam(team, HISTORY[HIST_PTR])) {
+        if (force || !isSameTeam(team, CURRENT_TEAM)) renderGrid(team);
+    } else if (HIST_PTR > 0 && isSameTeam(team, HISTORY[HIST_PTR - 1])) {   // someone pressed Back
+        HIST_PTR--;
+        renderGrid(team);
+    } else if (HIST_PTR < HISTORY.length - 1 && isSameTeam(team, HISTORY[HIST_PTR + 1])) {   // Forward
+        HIST_PTR++;
+        renderGrid(team);
+    } else {
+        showFinal(team, true);   // a completely new generation
+    }
+}
+
   function startSync() {
-      // 1. SYNC GENERATED TEAM WITH INTELLIGENT NAVIGATION CHECK
+      // 1. SYNC GENERATED TEAM
       db.ref('gen/team').on('value', snap => {
           if (LOCAL_MODE) return;
-          if(document.getElementById('search-input').value.trim() !== '') return;
-          var team = snap.val() || [];
-          
-          if (team.length === 0) {
-              renderGrid([]);
-              return;
-          }
-
-          // Check if this update matches our current state (no action needed)
-          if (isSameTeam(team, HISTORY[HIST_PTR])) return;
-
-          // Check if this update is a "Back" navigation
-          if (HIST_PTR > 0 && isSameTeam(team, HISTORY[HIST_PTR - 1])) {
-              HIST_PTR--;
-              renderGrid(team);
-              return;
-          }
-
-          // Check if this update is a "Forward" navigation
-          if (HIST_PTR < HISTORY.length - 1 && isSameTeam(team, HISTORY[HIST_PTR + 1])) {
-              HIST_PTR++;
-              renderGrid(team);
-              return;
-          }
-
-          // Otherwise, it's a completely new generation
-          showFinal(team, true); 
+          if (document.getElementById('search-input').value.trim() !== '') return;
+          applyRemoteTeam(snap.val(), false);
       });
 
             // 2. SYNC USED POKEMON
       db.ref('gen/used').on('value', snap => {
           if (LOCAL_MODE) return;
-          var map = snap.val() || {};
-          USED_IDS = Object.keys(map);
+          USED_IDS = Object.keys(snap.val() || {}).map(toId);
           updateUsedVisuals();
       });
 
@@ -633,21 +770,14 @@ function isSameTeam(a, b) {
       db.ref('gen/seen').on('value', snap => {
           if (LOCAL_MODE) return;
           GLOBAL_SEEN = Object.keys(snap.val() || {});
+          schedulePoolCount();
       });
 
-      // 3. SYNC FILTERS (NEW)
+      // 3. SYNC FILTERS
       db.ref('gen/filters').on('value', snap => {
           if (LOCAL_MODE) return;
-          var val = snap.val();
-          if(!val) val = { gen:[], type:[], color:[] };
-          FILTERS = val;
-          // Ensure arrays exist to prevent errors
-          if(!FILTERS.gen) FILTERS.gen = [];
-          if(!FILTERS.type) FILTERS.type = [];
-          if(!FILTERS.color) FILTERS.color = [];
-          
-          renderTags(); // Update chips
-          updateDropdownVisuals(); // Update dropdown checkmarks
+          FILTERS = normalizeFilters(snap.val());
+          renderFilters();
       });
 
       // 4. SYNC SETTINGS (NEW)
@@ -660,144 +790,164 @@ function isSameTeam(a, b) {
           }
       });
 
-      // 5. SYNC AMOUNT (NEW)
-      db.ref('gen/amount').on('value', snap => {
+      // 5. SYNC AMOUNT
+      db.ref('gen/qty').on('value', snap => {
           if (LOCAL_MODE) return;
-          var val = snap.val();
-          if(val !== null && val !== undefined) {
-              AMT_IDX = val;
-              document.getElementById('amt-display').innerText = AMT_OPTS[AMT_IDX];
-          }
+          applyQty(snap.val());
       });
   }
 
-  function runGen() {
-    document.getElementById('search-input').value = "";
-
-    try {
-        if (window.parent) {
-            window.parent.postMessage({ type: 'PLAY_UI_SFX', sound: 'generator_roll' }, '*');
-        }
-    } catch (e) {}
-
-    var amount = AMT_OPTS[AMT_IDX];
-    if (ALL_KEYS.length === 0) return;
-
+  // Every Pokemon allowed by the current filters.
+  // ignoreMemory skips the NO DUPES check, to tell "all used up" apart from "nothing matches".
+  function buildPool(ignoreMemory) {
     var pool = [];
     var activeColors = FILTERS.color.map(c => c.toLowerCase());
-    var allowedForms = ["alola","galar","hisui","paldea"];
+    var seen = new Set(GLOBAL_SEEN);
+    USED_IDS.forEach(function(id) { seen.add(rootOf(id)); });
 
-    for (var i = 0; i < ALL_KEYS.length; i++) {
-        var key = ALL_KEYS[i];
+    ALL_KEYS.forEach(function(key) {
         var p = RAW_DB[key];
-        if (key.includes('totem') || key.includes('eternamax') || key.includes('starter') || key.includes('gmax')) continue;
+        if (isBannedKey(key)) return;
 
-        var root = toId(p.baseSpecies || p.name);
+        var root = rootOf(p);
+        if (SETTINGS.dupes && !ignoreMemory && seen.has(root)) return;
 
-        if (SETTINGS.dupes) {
-            if (GLOBAL_SEEN.includes(root)) continue;
-            if (USED_IDS.includes(key) || USED_IDS.includes(root)) continue;
+        var isMega = /mega/i.test(p.forme || '');
+        if (SETTINGS.mega) {
+            if (!isMega) return;
+            // Z-A filter: skip any mega that isn't an original X/Y/ORAS mega
+            if (SETTINGS.noZAMega && CLASSIC_MEGAS.indexOf(key) === -1) return;
+        } else if (p.forme && !isRegionalForm(p) && (SETTINGS.noForms || !ALT_FORMS.includes(key))) {
+            return;
         }
 
-                var forme = (p.forme || "").toLowerCase();
-        var isMega = forme.includes("mega");
-
-        if (SETTINGS.mega && !isMega) continue;
-        if (!SETTINGS.mega && isMega) continue;
-
-        // Z-A filter: skip any mega that isn't an original X/Y/ORAS mega
-        if (SETTINGS.mega && SETTINGS.noZA && CLASSIC_MEGAS.indexOf(key) === -1) continue;
-
-        if (FILTERS.gen.length > 0) {
-            var effectiveGen = getEffectiveGen(p);
-            if (!FILTERS.gen.includes(effectiveGen.toString())) continue;
-        }
-
-        if (!SETTINGS.mega) {
-            var isRegional = allowedForms.includes(forme);
-            var isBase = !p.forme;
-            if (!isBase && !isRegional) continue;
-        }
-
-        if (SETTINGS.evolved && p.evos) continue;
-
-        if (FILTERS.type.length > 0) {
-            var tMatch = false;
-            for (var t = 0; t < p.types.length; t++) {
-                if (FILTERS.type.indexOf(p.types[t].toLowerCase()) > -1) tMatch = true;
-            }
-            if (!tMatch) continue;
-        }
+        if (SETTINGS.evolved && p.evos) return;
+        if (FILTERS.gen.length && !FILTERS.gen.includes(String(getEffectiveGen(p)))) return;
+        if (FILTERS.cat.length && !FILTERS.cat.some(c => inCategory(p, c))) return;
+        if (FILTERS.type.length && !p.types.some(t => FILTERS.type.includes(t.toLowerCase()))) return;
 
         var shiny = false;
-        if (activeColors.length > 0) {
-            var colorMatch = false;
-            var pColor = (p.color || "").toLowerCase();
-
-            if (activeColors.includes(pColor)) colorMatch = true;
-
-            if (COLOR_OVERRIDE[key] && COLOR_OVERRIDE[key].some(function(c) {
-                return activeColors.includes(c);
-            })) {
-                colorMatch = true;
-            }
-
-            for (var shinyKey in SHINY_MAP) {
-                if (key.includes(shinyKey) && activeColors.includes(SHINY_MAP[shinyKey])) {
-                    colorMatch = true;
-                    shiny = true;
-                }
-            }
-
-            if (!colorMatch) continue;
+        if (activeColors.length) {
+            var match = activeColors.includes((p.color || '').toLowerCase()) ||
+                        (COLOR_OVERRIDE[key] || []).some(c => activeColors.includes(c));
+            var shinyColor = SHINY_MAP[key] || SHINY_MAP[root];
+            if (shinyColor && activeColors.includes(shinyColor)) { match = true; shiny = true; }
+            if (!match) return;
         }
 
-        pool.push({ key: key, data: p, shiny: shiny });
-    }
+        pool.push({ key: key, root: root, data: p, shiny: shiny });
+    });
+    return pool;
+  }
 
+  // Picks a species first, then one of its forms, so species with many forms aren't over-represented
+  function pickFrom(pool, amount) {
+    var groups = {};
+    pool.forEach(function(c) { (groups[c.root] = groups[c.root] || []).push(c); });
+    var roots = Object.keys(groups);
+    var picked = [];
+
+    while (picked.length < amount && roots.length) {
+        var r = Math.floor(Math.random() * roots.length);
+        var forms = groups[roots[r]];
+        var c = forms.splice(Math.floor(Math.random() * forms.length), 1)[0];
+        if (SETTINGS.dupes || forms.length === 0) roots.splice(r, 1);
+
+        picked.push({
+            key: c.key,
+            data: c.data,
+            shiny: c.shiny || (FILTERS.color.length === 0 && Math.random() < SHINY_ODDS)
+        });
+    }
+    return picked;
+  }
+
+  // Remember picks for NO DUPES, then show them (locally or for everyone)
+  function publishTeam(team, newPicks) {
+    if (SETTINGS.dupes) {
+        var update = {};
+        newPicks.forEach(function(item) {
+            var root = rootOf(item.data);
+            if (!GLOBAL_SEEN.includes(root)) GLOBAL_SEEN.push(root);
+            update[root] = true;
+        });
+        if (!LOCAL_MODE) db.ref('gen/seen').update(update);
+    }
+    if (LOCAL_MODE) showFinal(team, true);
+    else db.ref('gen/team').set(team);
+    schedulePoolCount();
+  }
+
+  function playRollSfx() {
+    try {
+        if (window.parent) window.parent.postMessage({ type: 'PLAY_UI_SFX', sound: 'generator_roll' }, '*');
+    } catch (e) {}
+  }
+
+  function runGen() {
+    if (ALL_KEYS.length === 0) return;
+    clearSearch();
+    playRollSfx();
+
+    var pool = buildPool();
     if (pool.length === 0) {
-        document.getElementById('gen-grid').innerHTML = '<div class="empty-msg" onclick="doReset()">POOL EMPTY - RESET MEMORY</div>';
+        CURRENT_TEAM = [];
+        document.getElementById('gen-grid').innerHTML = buildPool(true).length
+            ? '<div class="empty-msg" onclick="doReset()">POOL EMPTY - RESET MEMORY</div>'
+            : '<div class="empty-msg" style="cursor:default">NO POKEMON MATCH THESE FILTERS</div>';
         return;
     }
 
-    var picked = [];
-    var batchSpecies = [];
+    var picked = pickFrom(pool, AMT_OPTS[AMT_IDX]);
+    publishTeam(picked, picked);
+  }
 
-    for (var k = 0; k < amount; k++) {
-        if (pool.length === 0) break;
-
-        var r = Math.floor(Math.random() * pool.length);
-        var candidate = pool[r];
-                var root = toId(candidate.data.baseSpecies || candidate.data.name);
-
-        if (SETTINGS.dupes) {
-            if (batchSpecies.includes(root)) {
-                pool.splice(r, 1);
-                k--;
-                continue;
-            }
-            batchSpecies.push(root);
-            if (!GLOBAL_SEEN.includes(root)) GLOBAL_SEEN.push(root);
-            if (!LOCAL_MODE) db.ref('gen/seen/' + root).set(true);
-        }
-
-        picked.push({
-            key: candidate.key,
-            data: candidate.data,
-            shiny: !!candidate.shiny || (activeColors.length === 0 && Math.random() < SHINY_ODDS)
-        });
-
-        if (!SETTINGS.dupes) pool.splice(r, 1);
+  // Replace a single card and keep the rest of the team
+  function rerollCard(index) {
+    if (SHOWING_SEARCH || !CURRENT_TEAM[index]) return;
+    var onScreen = CURRENT_TEAM.map(function(item) { return rootOf(item.data); });
+    var picked = pickFrom(buildPool().filter(c => !onScreen.includes(c.root)), 1);
+    var pill = document.getElementById('pool-pill');
+    if (!picked.length) {
+        pill.classList.add('empty');
+        setTimeout(schedulePoolCount, 1200);
+        return;
     }
+    playRollSfx();
+    var team = CURRENT_TEAM.slice();
+    team[index] = picked[0];
+    publishTeam(team, picked);
+  }
 
-    if (LOCAL_MODE) {
-        showFinal(picked, true);
-    } else {
-        db.ref('gen/team').set(picked);
-    }
-}
+  // Live "how many are left" counter
+  function schedulePoolCount() {
+    clearTimeout(POOL_TIMER);
+    POOL_TIMER = setTimeout(function() {
+        if (!ALL_KEYS.length) return;
+        var pool = buildPool();
+        // With NO DUPES on, two forms of one species count once
+        var n = SETTINGS.dupes ? new Set(pool.map(c => c.root)).size : pool.length;
+        document.getElementById('pool-count').innerText = n;
+        var pill = document.getElementById('pool-pill');
+        pill.classList.toggle('empty', n === 0);
+        pill.classList.toggle('low', n > 0 && n < AMT_OPTS[AMT_IDX]);
+    }, 60);
+  }
 
   // --- LOGIC ---
+  // Wait for a short pause in typing before searching
+  function queueSearch(term) {
+    clearTimeout(SEARCH_TIMER);
+    SEARCH_TIMER = setTimeout(function() { handleSearch(term); }, 150);
+  }
+
+  // Empties the box and cancels any search still running
+  function clearSearch() {
+    clearTimeout(SEARCH_TIMER);
+    SEARCH_REQUEST_ID++;
+    document.getElementById('search-input').value = '';
+  }
+
   async function handleSearch(term) {
     var requestId = ++SEARCH_REQUEST_ID;
     term = term.trim();
@@ -814,7 +964,7 @@ function isSameTeam(a, b) {
 
         db.ref('gen/team').once('value', snap => {
             if (requestId !== SEARCH_REQUEST_ID) return;
-            showFinal(snap.val() || [], false);
+            applyRemoteTeam(snap.val(), true);
         });
         return;
     }
@@ -827,12 +977,10 @@ function isSameTeam(a, b) {
     var limit = 50;
 
     for (var i = 0; i < ALL_KEYS.length; i++) {
-        if (results.length >= limit) break;
-
         var key = ALL_KEYS[i];
         var p = RAW_DB[key];
 
-        if (key.includes('totem') || key.includes('starter') || key.includes('gmax') || key.includes('eternamax')) continue;
+        if (isBannedKey(key)) continue;
 
         if (matchesAllTokens(key, p, tokens)) {
             results.push({ key: key, data: p, shiny: false });
@@ -844,7 +992,13 @@ function isSameTeam(a, b) {
         return;
     }
 
-    renderGrid(results);
+    // Name matches first, then move / ability matches
+    function nameRank(r) {
+        return tokens.some(function(t) { return toId(t) && r.key.indexOf(toId(t)) > -1; }) ? 0 : 1;
+    }
+    results.sort(function(a, b) { return nameRank(a) - nameRank(b); });
+
+    renderGrid(results.slice(0, limit), { search: true });
 }
 
   // --- SEARCH LOGIC ---
@@ -868,120 +1022,162 @@ function isSameTeam(a, b) {
         HISTORY.push(team); 
         HIST_PTR = HISTORY.length - 1;
     }
-    renderGrid(team);
+    renderGrid(team, { deal: !!pushHist });
   }
 
-  function renderGrid(team) {
-    var g = document.getElementById('gen-grid'); 
-    g.innerHTML=''; 
-    
-    // --- START NEW CODE ---
-    var count = team ? team.length : 0;
-    
-    // Set the exact count attribute
+  // opts.deal = play the deal-in animation, opts.search = these are search results
+  function renderGrid(team, opts) {
+    opts = opts || {};
+    team = team || [];
+    var previous = CURRENT_TEAM;
+    CURRENT_TEAM = team;
+    SHOWING_SEARCH = !!opts.search;
+
+    var g = document.getElementById('gen-grid');
+    g.innerHTML = '';
+
+    var count = team.length;
     g.setAttribute('data-count', count);
-    
-    // Set a range attribute for groups (4 to 9)
-    if(count >= 4 && count <= 10) {
-        g.setAttribute('data-range', 'medium');
-    } else {
-        g.removeAttribute('data-range');
-    }
-    // --- END NEW CODE ---
+    if (count >= 4 && count <= 10) g.setAttribute('data-range', 'medium');
+    else g.removeAttribute('data-range');
 
-    if(!team || team.length === 0) return; 
+    var dealt = 0;
+    team.forEach(function(item, index) {
+       var p = RAW_DB[item.key] || item.data;
+       var shiny = !!item.shiny;
+       var spriteId = getSpriteId(p);
+       var key = toId(spriteId);
+       var displayName = p.name.replace(/-/g, ' ');
 
-    team.forEach(function(item) {
-       // ... existing code inside the loop remains exactly the same ...
-       var p = item.data;
-var shiny = !!item.shiny;
-       
-       var displayName = p.name.replace(/-/g, ' '); 
-       var types = p.types; 
-       var rawBase = p.baseSpecies || p.name;
-       var cleanName = rawBase.toLowerCase().replace('♀','f').replace('♂','m').replace(/[^a-z0-9]/g, '');
-       var spriteName = cleanName;
-
-       var folder = shiny ? 'ani-shiny' : 'ani';
-       var backupFolder = shiny ? 'gen5-shiny' : 'gen5';
-       var mainImg = "https://play.pokemonshowdown.com/sprites/" + folder + "/" + spriteName + ".gif";
-       var backupImg = "https://play.pokemonshowdown.com/sprites/" + backupFolder + "/" + spriteName + ".png";
-
-       var typeHtml = types.map(function(t) { 
+       var typeHtml = p.types.map(function(t) {
            var found = TYPES.find(obj => obj.v === t.toLowerCase());
            return found ? found.t : t;
        }).join(' / ');
 
-       var d=document.createElement('div'); d.className='poke-card';
-       d.draggable=true; 
-       d.id = 'pk-'+spriteName; 
-       
-       if(USED_IDS.includes(spriteName)) d.classList.add('used');
+       var d = document.createElement('div');
+       d.className = 'poke-card';
+       d.draggable = true;
+       d.id = 'pk-' + key;
+       d.dataset.key = key;
+       if (USED_IDS.includes(key)) d.classList.add('used');
 
-       var payload = {id: spriteName, name: displayName, img: mainImg};
-       var jsonStr = JSON.stringify(payload);
-       d.setAttribute('data-json', jsonStr);
-       
-       var html = '<img class="poke-img" src="'+mainImg+'" onerror="this.src=\''+backupImg+'\'"><div class="poke-name">'+displayName+'</div><div class="poke-type">'+typeHtml+'</div>';
-       if(shiny) html += '<div class="shiny-star">&#10022;</div>';
-       d.innerHTML = html;
+       // Only animate cards that changed, so a reroll moves just one card
+       var unchanged = previous[index] && previous[index].key === item.key && previous.length === team.length;
+       if (opts.deal && !unchanged) {
+           d.classList.add('deal');
+           d.style.setProperty('--deal-delay', Math.min(dealt++ * 45, 700) + 'ms');
+       }
 
-       d.addEventListener('dragstart', function(e){ 
-          if(window.parent) window.parent.GEN_DRAG_PAYLOAD = payload;
-          e.dataTransfer.setData("text/plain", jsonStr);
+       d.innerHTML = '<img class="poke-img" alt=""><div class="poke-name">' + displayName + '</div><div class="poke-type">' + typeHtml + '</div>' +
+           (shiny ? '<div class="shiny-star"></div>' : '') +
+           '<button class="battle-btn" title="Send to your battle tab" aria-label="Send ' + displayName + ' to your battle tab">' + BATTLE_ICONS.ball + '</button>' +
+           (opts.search ? '' : '<button class="reroll-btn" title="Reroll this Pokemon" aria-label="Reroll ' + displayName + '">&#8635;</button>');
+
+       var img = d.querySelector('img');
+       loadSprite(img, p, shiny);
+
+       var reroll = d.querySelector('.reroll-btn');
+       if (reroll) reroll.addEventListener('click', function(e) { e.stopPropagation(); rerollCard(index); });
+
+       d.querySelector('.battle-btn').addEventListener('click', function(e) {
+          e.stopPropagation();
+          sendToBattle(p.name, e.currentTarget);
+       });
+
+       d.addEventListener('dragstart', function(e) {
+          // Send the image that actually loaded, so the column shows the same sprite.
+          // The id is the sprite name, so the column's own static fallback also finds the right form.
+          var payload = { id: spriteId, name: displayName, img: img.src };
+          if (window.parent) window.parent.GEN_DRAG_PAYLOAD = payload;
+          e.dataTransfer.setData("text/plain", JSON.stringify(payload));
           e.dataTransfer.effectAllowed = "copy";
           e.dataTransfer.setDragImage(d, 75, 75);
        });
-       
+
        g.appendChild(d);
     });
   }
 
-  function markUsedLocal(id) {
-      if(!USED_IDS.includes(id)) {
-          USED_IDS.push(id);
+  // ---------- SEND TO BATTLE ----------
+  // Goes straight to the battle tab in this browser, so only this user sees it
+  var BATTLE_ICONS = {
+    ball:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12H8.5M15.5 12H21.5"/><circle cx="12" cy="12" r="3.5"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12.5L10 17.5L19 7"/></svg>',
+    cross: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 6L18 18M18 6L6 18"/></svg>'
+  };
+  var BATTLE_REQUESTS = {};
+  var BATTLE_REQUEST_ID = 0;
 
-          if (!LOCAL_MODE) {
-            db.ref('gen/used/' + id).set(true);
-          }
-          
-          var p = RAW_DB[id];
-          if(p) {
-              var root = p.baseSpecies || p.name;
-              if(!GLOBAL_SEEN.includes(root)) GLOBAL_SEEN.push(root);
-          }
+  function sendToBattle(name, btn) {
+    if (btn.classList.contains('sending')) return;
+    var id = ++BATTLE_REQUEST_ID;
+    btn.classList.remove('sent', 'failed');
+    btn.classList.add('sending');
+    BATTLE_REQUESTS[id] = btn;
+
+    var frame = null;
+    try { frame = window.parent.document.getElementById('frame-battle'); } catch (e) {}
+    if (!frame || !frame.contentWindow) { finishBattleSend(id, false); return; }
+
+    frame.contentWindow.postMessage({ type: 'ADD_TO_BATTLE', name: name, requestId: id }, '*');
+    setTimeout(function() { finishBattleSend(id, false); }, 15000);   // no answer
+  }
+
+  // Green tick when it was added, red cross when it was not
+  function finishBattleSend(id, ok) {
+    var btn = BATTLE_REQUESTS[id];
+    if (!btn) return;
+    delete BATTLE_REQUESTS[id];
+    btn.classList.remove('sending');
+    btn.classList.add(ok ? 'sent' : 'failed');
+    btn.innerHTML = ok ? BATTLE_ICONS.check : BATTLE_ICONS.cross;
+    setTimeout(function() {
+        btn.classList.remove('sent', 'failed');
+        btn.innerHTML = BATTLE_ICONS.ball;
+    }, 1500);
+  }
+
+  function markUsedLocal(rawId) {
+      var id = toId(rawId);
+      if (!id) return;
+      if (!USED_IDS.includes(id)) {
+          USED_IDS.push(id);
+          if (!LOCAL_MODE) db.ref('gen/used/' + id).set(true);
+
+          var root = rootOf(id);
+          if (!GLOBAL_SEEN.includes(root)) GLOBAL_SEEN.push(root);
       }
       updateUsedVisuals();
   }
 
-  function freePokemonLocal(id) {
+  function freePokemonLocal(rawId) {
+      var id = toId(rawId);
       var idx = USED_IDS.indexOf(id);
-      if(idx > -1) {
+      if (idx > -1) {
           USED_IDS.splice(idx, 1);
-
-          if (!LOCAL_MODE) {
-            db.ref('gen/used/' + id).remove();
-          }
+          if (!LOCAL_MODE) db.ref('gen/used/' + id).remove();
       }
       updateUsedVisuals();
   }
 
   function updateUsedVisuals() {
-      var cards = document.getElementsByClassName('poke-card');
-      for(var i=0; i<cards.length; i++) {
-          var id = cards[i].id.replace('pk-', '');
-          if(USED_IDS.includes(id)) cards[i].classList.add('used');
-          else cards[i].classList.remove('used');
-      }
+      document.querySelectorAll('.poke-card').forEach(function(card) {
+          card.classList.toggle('used', USED_IDS.includes(card.dataset.key));
+      });
+      schedulePoolCount();
   }
-  
-  function activeColorsLength() { return FILTERS.color.length; }
 
   // --- ACTIONS (SYNCED) ---
   function initDropdowns() {
     buildDD('dd-gen', GENS, 'gen', function(v){ return v.t; }, true);
     buildDD('dd-type', TYPES, 'type', function(v){ return v.t; }, true);
     buildDD('dd-color', COLORS, 'color', function(v){ return v; });
+    buildDD('dd-cat', CATS, 'cat', function(v){ return v.t; }, true);
+    document.getElementById('dd-cat').insertAdjacentHTML('beforeend',
+      '<div class="dd-head">Exclude</div>' + EXCLUDES.map(function(x) {
+        return '<div class="dd-item" data-setting="' + x.k + '" onclick="toggleSetting(\'' + x.k + '\')"><div class="dd-box"></div>' + x.t + '</div>';
+      }).join(''));
+    updateSettingVisuals();
   }
   function buildDD(id, list, cat, lblFn, isObj){
     var h='';
@@ -1003,8 +1199,7 @@ var shiny = !!item.shiny;
     else { FILTERS[cat].splice(idx,1); }
     
     if (LOCAL_MODE) {
-      renderTags();
-      updateDropdownVisuals();
+      renderFilters();
     } else {
       // Sync to DB immediately
       db.ref('gen/filters').set(FILTERS);
@@ -1017,8 +1212,7 @@ var shiny = !!item.shiny;
     if(idx>-1) FILTERS[cat].splice(idx,1);
     
     if (LOCAL_MODE) {
-      renderTags();
-      updateDropdownVisuals();
+      renderFilters();
     } else {
       // Sync to DB immediately
       db.ref('gen/filters').set(FILTERS);
@@ -1026,9 +1220,15 @@ var shiny = !!item.shiny;
   }
 
   // VISUAL SYNC HELPERS
+  function renderFilters() {
+    renderTags();
+    updateDropdownVisuals();
+    schedulePoolCount();
+  }
+
   function renderTags(){
     var c=document.getElementById('active-tags'); c.innerHTML='';
-    var cats=['gen','type','color'];
+    var cats=['cat','gen','type','color'];
     for(var i=0;i<cats.length;i++){
       var cat=cats[i];
       var vals=FILTERS[cat];
@@ -1037,7 +1237,7 @@ var shiny = !!item.shiny;
         var txt=val;
         if(cat==='gen') txt=GENS.find(function(x){return x.v===val}).t.split(' - ')[0];
         if(cat==='type') txt=TYPES.find(function(x){return x.v===val}).t; 
-        if(cat==='color') txt=val;
+        if(cat==='cat') { var ct=CATS.find(function(x){return x.v===val}); txt=ct?ct.t:val; }
         var d=document.createElement('div'); d.className='tag';
         d.innerHTML='<span>'+txt+'</span><span class="tag-x" onclick="removeTag(\''+cat+'\',\''+val+'\')"></span>';
         c.appendChild(d);
@@ -1050,7 +1250,7 @@ var shiny = !!item.shiny;
       var menus = document.querySelectorAll('.dd-menu');
       menus.forEach(menu => {
           var cat = menu.id.replace('dd-', '');
-          var items = menu.children;
+          var items = menu.querySelectorAll('.dd-item[data-val]');
           for (var i = 0; i < items.length; i++) {
               var val = items[i].getAttribute('data-val');
               if (FILTERS[cat] && FILTERS[cat].includes(val)) {
@@ -1067,10 +1267,10 @@ var shiny = !!item.shiny;
       AMT_IDX+=n; 
       if(AMT_IDX<0)AMT_IDX=AMT_OPTS.length-1; 
       if(AMT_IDX>=AMT_OPTS.length)AMT_IDX=0; 
-      document.getElementById('amt-display').innerText = AMT_OPTS[AMT_IDX];
+      applyQty(AMT_OPTS[AMT_IDX]);
       if (!LOCAL_MODE) {
         // Sync to DB
-        db.ref('gen/amount').set(AMT_IDX);
+        db.ref('gen/qty').set(AMT_OPTS[AMT_IDX]);
       }
   }
 
@@ -1093,9 +1293,11 @@ var shiny = !!item.shiny;
           }
       }
 
-      // Z-A sub-filter only appears while Megamind is on
-      var za = document.getElementById('btn-noZA');
-      if (za) za.classList.toggle('hidden', !SETTINGS.mega);
+      document.querySelectorAll('.dd-item[data-setting]').forEach(function(item) {
+          item.classList.toggle('selected', !!SETTINGS[item.dataset.setting]);
+      });
+
+      schedulePoolCount();
   }
   
   // HISTORY NAV (UPDATED: SYNCS VIEW FOR EVERYONE)
@@ -1112,38 +1314,33 @@ var shiny = !!item.shiny;
   }
   
   // CLEAR ACTIONS (Reset Memory ONLY, no column clear)
-  function doClear(){ 
-      FILTERS = { gen:[], type:[], color:[] };
+  function doClear(){
+      FILTERS = emptyFilters();
+      SETTINGS.noForms = false;
+      SETTINGS.noZAMega = true;
+      clearSearch();
+      renderFilters();
+      updateSettingVisuals();
+      renderGrid([]);
 
-      if (LOCAL_MODE) {
-        renderTags();
-        updateDropdownVisuals();
-        document.getElementById('gen-grid').innerHTML = '';
-        document.getElementById('search-input').value = "";
-      } else {
-        // Sync Filters Clear
+      if (!LOCAL_MODE) {
         db.ref('gen/filters').set(FILTERS);
-        
-        document.getElementById('gen-grid').innerHTML = '';
-        db.ref('gen/team').set(null); 
-        document.getElementById('search-input').value = ""; 
-        // REMOVED: window.parent.postMessage({ type: 'requestClearCols' }, '*');
+        db.ref('gen/settings').set(SETTINGS);
+        db.ref('gen/team').set(null);
       }
   }
-  
-  function doReset(){ 
-      GLOBAL_SEEN = []; 
-      document.getElementById('gen-grid').innerHTML = ''; 
-      document.getElementById('search-input').value = "";
 
-      if (LOCAL_MODE) {
-        USED_IDS = [];
-        updateUsedVisuals();
-      } else {
-                db.ref('gen/team').set(null); 
-        db.ref('gen/used').set(null); 
-        db.ref('gen/seen').set(null); 
-        // REMOVED: window.parent.postMessage({ type: 'requestClearCols' }, '*');
+  function doReset(){
+      GLOBAL_SEEN = [];
+      USED_IDS = [];
+      clearSearch();
+      renderGrid([]);
+      schedulePoolCount();
+
+      if (!LOCAL_MODE) {
+        db.ref('gen/team').set(null);
+        db.ref('gen/used').set(null);
+        db.ref('gen/seen').set(null);
       }
   }
 </script>

@@ -1476,6 +1476,13 @@
     if (event.data && event.data.type === 'THEME_UPDATE') {
       document.documentElement.style.setProperty('--accent', event.data.color);
     }
+    // Battle icon on a generator card
+    if (event.data && event.data.type === 'ADD_TO_BATTLE' && event.data.name) {
+      const reply = ok => {
+        if (event.source) event.source.postMessage({ type: 'BATTLE_ADD_RESULT', requestId: event.data.requestId, ok }, '*');
+      };
+      addPokemonFromSource(event.data.name).then(reply, () => reply(false));
+    }
   });
   if (window.parent) window.parent.postMessage({ type: 'REQUEST_THEME' }, '*');
 
@@ -2453,6 +2460,7 @@
     return String(value || '')
       .trim()
       .toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/♀/g, '-f')
       .replace(/♂/g, '-m')
       .replace(/[’']/g, '')
@@ -2477,7 +2485,11 @@
       urshifusinglestrike: 'urshifu-single-strike', rotomwash: 'rotom-wash', rotomheat: 'rotom-heat', rotomfrost: 'rotom-frost', rotommow: 'rotom-mow',
       rotomfan: 'rotom-fan', basculegionf: 'basculegion-female', indeedeef: 'indeedee-female', meowsticf: 'meowstic-female', oinkolognef: 'oinkologne-female',
       toxtricitylowkey: 'toxtricity-low-key', lycanrocdusk: 'lycanroc-dusk', lycanrocmidnight: 'lycanroc-midnight', lycanrocmidday: 'lycanroc-midday',
-      calyrexice: 'calyrex-ice', calyrexshadow: 'calyrex-shadow', zaciancrowned: 'zacian-crowned', zamazentacrowned: 'zamazenta-crowned', wishiwashischool: 'wishiwashi-school'
+      calyrexice: 'calyrex-ice', calyrexshadow: 'calyrex-shadow', zaciancrowned: 'zacian-crowned', zamazentacrowned: 'zamazenta-crowned', wishiwashischool: 'wishiwashi-school',
+      taurospaldeacombat: 'tauros-paldea-combat-breed', taurospaldeablaze: 'tauros-paldea-blaze-breed', taurospaldeaaqua: 'tauros-paldea-aqua-breed',
+      darmanitangalar: 'darmanitan-galar-standard', meowsticmmega: 'meowstic-male-mega', meowsticfmega: 'meowstic-female-mega',
+      ogerponwellspring: 'ogerpon-wellspring-mask', ogerponhearthflame: 'ogerpon-hearthflame-mask', ogerponcornerstone: 'ogerpon-cornerstone-mask',
+      squawkabillyblue: 'squawkabilly-blue-plumage', squawkabillyyellow: 'squawkabilly-yellow-plumage', squawkabillywhite: 'squawkabilly-white-plumage'
     };
 
     const candidates = [primary];

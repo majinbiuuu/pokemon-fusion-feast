@@ -461,10 +461,10 @@
   let fullLibraryData = {};
 
 const FIXED_FIELDS = [
-    { key: "mode", label: "Game Mode", listKey: "gameModes" },
-    { key: "side", label: "Side Quest", listKey: "sides" },
-    { key: "points", label: "Points", listKey: "points" },
-    { key: "sp", label: "SP", listKey: "sp" }
+    { key: "mode" },
+    { key: "side" },
+    { key: "points" },
+    { key: "sp" }
 ];
 
 const QG_TYPE_OPTIONS = [
@@ -518,10 +518,62 @@ const QUICK_GEN_FIXED_FIELDS = [
     }
 ];
 
+let playConfigData = {};
+let customLibraryData = {};
+
+function refreshFixedPanel() {
+    if (currentType === "fixed") renderFixedPanel(fullLibraryData.fixed || {});
+}
+
 db.ref("library").on("value", snap => {
     fullLibraryData = snap.val() || {};
-    if (currentType === "fixed") renderFixedPanel(fullLibraryData.fixed || {});
+    refreshFixedPanel();
 });
+db.ref("playConfig").on("value", snap => {
+    playConfigData = snap.val() || {};
+    refreshFixedPanel();
+});
+db.ref("libraryCustom").on("value", snap => {
+    customLibraryData = snap.val() || {};
+    refreshFixedPanel();
+});
+
+// Entries of any folder by its path (library/... or libraryCustom/...)
+function getEntriesByPath(path) {
+    const [root, id] = String(path || '').split('/');
+    const data = root === 'library' ? fullLibraryData : root === 'libraryCustom' ? customLibraryData : {};
+    return toList(data[id]).map(normalizeLibEntry).filter(item => item.text);
+}
+
+// The title and folder a built-in Play card uses right now (same fallback as play.html)
+function getRollInfo(key) {
+    const def = DEFAULT_PLAY_ROLLS.find(r => r.key === key);
+    const roll = normalizeConfigList(playConfigData.rolls, DEFAULT_PLAY_ROLLS).find(r => r.id === def.id);
+    const source = roll.source && getEntriesByPath(roll.source).length ? roll.source : def.source;
+    return { label: roll.label || def.label, source };
+}
+
+function sameText(a, b) {
+    const clean = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    return clean(a) === clean(b);
+}
+
+// Keeps Fixed in step when an entry is renamed (newText) or removed / moved away (newText = null)
+function addFixedUpdates(updates, path, oldText, newText) {
+    FIXED_FIELDS.forEach(field => {
+        const rule = (fullLibraryData.fixed || {})[field.key];
+        if (!rule || !rule.value || !sameText(rule.value, oldText)) return;
+        if (getRollInfo(field.key).source !== path) return;
+        updates[`library/fixed/${field.key}/value`] = newText || '';
+        if (!newText) updates[`library/fixed/${field.key}/locked`] = false;
+    });
+    return updates;
+}
+
+function reportSaveError(err) {
+    console.error(err);
+    alert('That change could not be saved. Check your connection and try again.');
+}
 
   // =====================================================================
   // LIBRARY ORGANIZER  (Sections -> Folders -> Modes)
@@ -549,7 +601,7 @@ db.ref("library").on("value", snap => {
       return { sections, folders };
   }
 
-  function saveLayout() { return db.ref(LAYOUT_PATH).set(libLayout); }
+  function saveLayout() { return db.ref(LAYOUT_PATH).set(libLayout).catch(reportSaveError); }
 
   function sectionOfFolder(fid) {
       return libLayout ? libLayout.sections.find(s => s.folders.includes(fid)) : null;
@@ -798,8 +850,9 @@ db.ref("library").on("value", snap => {
           { label: 'Save', cls: 'save', onClick: () => {
               const name = document.getElementById('org-name').value.trim();
               if (!name) { alert('Enter a name.'); return; }
-              sec.name = name;
-              saveLayout();
+              // look it up again: the layout may have been updated by another user meanwhile
+              const live = libLayout.sections.find(s => s.id === sid);
+              if (live) { live.name = name; saveLayout(); }
               closeOrgModal();
           }}
       ]);
@@ -826,7 +879,8 @@ db.ref("library").on("value", snap => {
 
   // ---------- Folder Edit (rename / delete) ----------
   window.openFolderEditModal = function() {
-      const f = libLayout && libLayout.folders[currentFolderId];
+      const fid = currentFolderId;
+      const f = libLayout && libLayout.folders[fid];
       if (!f) return;
 
       openOrgModal('Edit Folder', `
@@ -843,8 +897,9 @@ db.ref("library").on("value", snap => {
           { label: 'Save', cls: 'save', onClick: () => {
               const name = document.getElementById('org-name').value.trim();
               if (!name) { alert('Enter a name.'); return; }
-              f.name = name;
-              saveLayout();
+              // only the display name changes; the data path stays the same, so Play is unaffected
+              const live = libLayout.folders[fid];
+              if (live) { live.name = name; saveLayout(); }
               closeOrgModal();
           }}
       ]);
@@ -855,7 +910,10 @@ db.ref("library").on("value", snap => {
       const f = libLayout.folders[fid];
       if (!f || f.builtin) return;
       const count = currentType === 'fixed' ? 0 : currentItems.length;
-      if (!confirm(`Delete "${f.name}"${count ? ` and its ${count} mode(s)` : ''}? This can't be undone.`)) return;
+      const usedBy = [...toList(playConfigData.rolls), ...toList(playConfigData.quickGen)]
+          .filter(r => r.source === f.path).map(r => r.label);
+      const warning = usedBy.length ? `\n\nPlay still uses this folder for: ${usedBy.join(', ')}. Point those at another folder afterwards.` : '';
+      if (!confirm(`Delete "${f.name}"${count ? ` and its ${count} mode(s)` : ''}? This can't be undone.${warning}`)) return;
 
       if (currentLibPath) db.ref(currentLibPath).off();
       currentLibPath = null;
@@ -945,20 +1003,25 @@ db.ref("library").on("value", snap => {
           </div>
       `, [
           { label: 'Cancel', onClick: closeOrgModal },
-          { label: 'Move', cls: 'save', onClick: () => moveItemFromModal(key) }
+          { label: 'Move', cls: 'save', onClick: () => moveItemFromModal(item.val).catch(reportSaveError) }
       ]);
   };
 
-  async function moveItemFromModal(key) {
+  // Finds an entry by its content, because its position changes when someone reorders the folder
+  function findLiveItem(val, preferredKey) {
+      const wanted = JSON.stringify(val);
+      const matches = currentItems.filter(i => JSON.stringify(i.val) === wanted);
+      return matches.find(i => i.key == preferredKey) || matches[0] || null;
+  }
+
+  async function moveItemFromModal(val) {
       const target = libLayout.folders[document.getElementById('org-target').value];
-      const item = currentItems.find(i => i.key == key);
-      if (!target || !item || !currentLibPath) return;
+      const item = findLiveItem(val);
+      if (!item) { alert('Someone else just changed this entry. Open it again and retry.'); closeOrgModal(); return; }
+      if (!target || !currentLibPath) return;
 
-      const payload = (typeof item.val === 'object')
-          ? Object.assign({ text: '', note: '' }, item.val)
-          : { text: String(item.val || ''), note: '' };
-
-      const remaining = currentItems.filter(i => i.key != key).map(i => i.val);
+      const payload = Object.assign({}, typeof item.val === 'object' ? item.val : {}, normalizeLibEntry(item.val));
+      const remaining = currentItems.filter(i => i !== item).map(i => i.val);
       const snap = await db.ref(target.path).once('value');
       const targetList = toList(snap.val());
       targetList.push(payload);
@@ -966,6 +1029,9 @@ db.ref("library").on("value", snap => {
       const updates = {};
       updates[currentLibPath] = remaining.length ? remaining : null;
       updates[target.path] = targetList;
+      if (!remaining.some(v => sameText(normalizeLibEntry(v).text, payload.text))) {
+          addFixedUpdates(updates, currentLibPath, payload.text, null);
+      }
       await db.ref().update(updates);
       closeOrgModal();
   }
@@ -1084,7 +1150,8 @@ db.ref("library").on("value", snap => {
   }
 
   function savePlayConfig() {
-      return db.ref(currentLibPath).set(playConfigList);
+      const path = currentType === 'playRolls' ? 'playConfig/rolls' : 'playConfig/quickGen';
+      return db.ref(path).set(playConfigList).catch(reportSaveError);
   }
 
   window.togglePlayItemHidden = function(id) {
@@ -1109,8 +1176,13 @@ db.ref("library").on("value", snap => {
       const item = id ? playConfigList.find(x => x.id === id) : null;
       if (id && !item) return;
 
-      const folderOpts = listFolderOptions(item ? item.source : null);
+      let folderOpts = listFolderOptions(item ? item.source : null);
       if (!folderOpts) { alert('Create a Library folder first so there is something to roll from.'); return; }
+
+      // Its folder was deleted: show that, instead of silently switching to the first folder in the list
+      if (item && item.source && !Object.values(libLayout.folders).some(f => f.path === item.source)) {
+          folderOpts = `<option value="${escapeHtml(item.source)}" selected>Missing folder, choose another</option>` + folderOpts;
+      }
 
       const isNew = !item;
       const showSource = isRolls || isNew || item.kind === 'pick' || item.kind === 'wheel';
@@ -1159,6 +1231,9 @@ db.ref("library").on("value", snap => {
               : { id, kind: kindEl.value, label, source: sourceEl.value, hidden: false };
           playConfigList.push(fresh);
       } else {
+          // look it up again: the list may have been refreshed by another user while this was open
+          item = playConfigList.find(x => x.id === item.id);
+          if (!item) { alert('Someone else just deleted this one.'); closeOrgModal(); return; }
           item.label = label;
           if (sourceEl) item.source = sourceEl.value;
           if (kindEl) item.kind = kindEl.value;
@@ -1237,9 +1312,12 @@ db.ref(currentLibPath).on('value', snap => {
   }
 
 function normalizeLibEntry(item) {
+    const isObj = typeof item === 'object' && item !== null;
+    const text = isObj ? item.text : item;
+    const note = isObj ? item.note : '';
     return {
-        text: (typeof item === 'object' && item && item.text) ? item.text : (item || ''),
-        note: (typeof item === 'object' && item && item.note) ? item.note : ''
+        text: (text === null || text === undefined) ? '' : String(text),
+        note: (note === null || note === undefined) ? '' : String(note)
     };
 }
 
@@ -1394,17 +1472,21 @@ function renderFixedPanel(data) {
     FIXED_FIELDS.forEach(field => {
         const selected = state[field.key].value || '';
         const locked = !!state[field.key].locked;
-        const options = sortAlpha(getLibraryList(field.listKey));
+        const info = getRollInfo(field.key);
+        const options = sortAlpha(getEntriesByPath(info.source));
 
-        const optionHtml = options.map(item => {
-            const entry = normalizeLibEntry(item);
-            const isSelected = entry.text === selected ? ' selected' : '';
+        let optionHtml = options.map(entry => {
+            const isSelected = sameText(entry.text, selected) ? ' selected' : '';
             return `<option value="${escapeHtml(entry.text)}"${isSelected}>${escapeHtml(entry.text)}</option>`;
         }).join('');
 
+        if (selected && !options.some(entry => sameText(entry.text, selected))) {
+            optionHtml = `<option value="${escapeHtml(selected)}" selected>${escapeHtml(selected)} (not in this folder, ignored)</option>` + optionHtml;
+        }
+
         html += `
             <div class="fixed-row">
-                <div class="fixed-label">${escapeHtml(field.label)}</div>
+                <div class="fixed-label">${escapeHtml(info.label)}</div>
                 <select class="fixed-select" id="fixed-${field.key}" onchange="updateFixedValue('${field.key}', this.value)">
                     <option value="">Random</option>
                     ${optionHtml}
@@ -1733,9 +1815,13 @@ window.toggleFixedPairLock = function(key) {
   const lblNote = document.getElementById('lbl-note');
   const btnDel = document.getElementById('btn-delete');
 
+  let editingOriginal = null; // the entry as it was when the edit window opened
+
   window.openEditModal = function(key) {
       if (isPlayConfigType(currentType)) { openPlayItemModal(key); return; }
       editingKey = key;
+      const original = currentItems.find(i => i.key == key);
+      editingOriginal = original ? original.val : null;
       modal.style.display = 'flex';
 
       if(key === null) {
@@ -1768,14 +1854,18 @@ window.toggleFixedPairLock = function(key) {
   window.saveCurrentItem = function() {
       if(!currentLibPath) return;
       
-      let newTitle = inpTitle.value;
-      let newNote = inpNote.value;
-      let payload = { text: newTitle, note: newNote };
+      const newTitle = inpTitle.value.trim();
+      if (!newTitle) { alert('Enter a title.'); return; }
+      const payload = { text: newTitle, note: inpNote.value };
 
-      if(editingKey === null) {
-          db.ref(currentLibPath).push(payload);
+      if (editingKey === null) {
+          db.ref(currentLibPath).push(payload).catch(reportSaveError);
       } else {
-          db.ref(currentLibPath + '/' + editingKey).set(payload);
+          const item = findLiveItem(editingOriginal, editingKey);
+          if (!item) { alert('Someone else just changed this entry. Open it again and retry.'); closeModal(); return; }
+          const updates = { [`${currentLibPath}/${item.key}`]: payload };
+          addFixedUpdates(updates, currentLibPath, normalizeLibEntry(item.val).text, newTitle);
+          db.ref().update(updates).catch(reportSaveError);
       }
       closeModal();
   }
@@ -1783,7 +1873,11 @@ window.toggleFixedPairLock = function(key) {
   window.deleteCurrentItem = function() {
       if(!currentLibPath || editingKey === null) return;
       if(confirm("Are you sure you want to delete this item?")) {
-          db.ref(currentLibPath + '/' + editingKey).set(null);
+          const item = findLiveItem(editingOriginal, editingKey);
+          if (!item) { alert('Someone else just changed this entry. Open it again and retry.'); closeModal(); return; }
+          const updates = { [`${currentLibPath}/${item.key}`]: null };
+          addFixedUpdates(updates, currentLibPath, normalizeLibEntry(item.val).text, null);
+          db.ref().update(updates).catch(reportSaveError);
           closeModal();
       }
   }

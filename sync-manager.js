@@ -203,14 +203,28 @@ window.modScore = function(p, op) {
     });
 };
 
+// Writes the score and gives it a small bump when it changes (not on first load)
+function setScoreText(id, value) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const next = String(value);
+    if (el.dataset.ready && el.innerText !== next) {
+        el.classList.remove('bump');
+        void el.offsetWidth;
+        el.classList.add('bump');
+    }
+    el.dataset.ready = '1';
+    el.innerText = next;
+}
+
 window.db.ref('dashboard').on('value', snap => {
     // No syncLock gate: skipping events here dropped the other player's changes for good.
     const s = snap.val() || {};
     window.scores.alb = s.scoreAlb || 0; 
     window.scores.biu = s.scoreBiu || 0;
     
-    if(document.getElementById('score-alb')) document.getElementById('score-alb').innerText = window.scores.alb;
-    if(document.getElementById('score-biu')) document.getElementById('score-biu').innerText = window.scores.biu;
+    setScoreText('score-alb', window.scores.alb);
+    setScoreText('score-biu', window.scores.biu);
     
     if(typeof window.renderColumn === 'function') {
         window.renderColumn('alb', s.slotsAlb);
@@ -218,7 +232,7 @@ window.db.ref('dashboard').on('value', snap => {
     }
 });
 
-/* --- 6. HOT STREAK SCORE FX + TIER 5 LIGHTNING SFX --- */
+/* --- 6. WIN STREAK: PIPS, FIRE, LIGHTNING + TIER 5 SFX --- */
 window.currentHotStreaks = { p1: 0, p2: 0 };
 window.prevHotStreakTiers = { p1: 0, p2: 0 };
 window.hotStreakFxReady = false;
@@ -360,22 +374,223 @@ function getCurrentHotStreaks(historyMap) {
     };
 }
 
+/* Fire, sparks and lightning drawn on the canvas inside each score card.
+   One line per win count. Raise "flames" / "height" for more fire, "embers" for more sparks. */
+const STREAK_LEVELS = {
+    0: { flames: 0,   height: 0,  size: 0,  embers: 0,  bolts: 0 },
+    1: { flames: 0,   height: 0,  size: 0,  embers: 5,  bolts: 0 },
+    2: { flames: 80,  height: 20, size: 10, embers: 6,  bolts: 0 },
+    3: { flames: 130, height: 34, size: 13, embers: 11, bolts: 0 },
+    4: { flames: 170, height: 46, size: 15, embers: 16, bolts: 0 },
+    5: { flames: 210, height: 58, size: 17, embers: 24, bolts: 0.55 }   // bolts = strikes per second
+};
+
+class StreakFx {
+    constructor(card) {
+        this.card = card;
+        this.canvas = card.querySelector('.streak-canvas');
+        this.ctx = this.canvas ? this.canvas.getContext('2d') : null;
+        this.level = 0;
+        this.parts = [];
+        this.bolts = [];
+        this.debt = { flame: 0, ember: 0 };
+        this.running = false;
+        this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    }
+
+    setLevel(level) { this.level = level; this.start(); }
+
+    // One-off reaction when a win is added
+    celebrate() {
+        if (!this.ctx || this.reduced.matches) return;
+        this.start();
+        for (let i = 0; i < 12 + this.level * 6; i++) this.addEmber(true);
+        if (this.level >= 5) { this.addBolt(0); this.addBolt(0.12); this.addBolt(0.3); }
+    }
+
+    start() {
+        if (!this.ctx || this.running || this.reduced.matches || !this.level) return;
+        this.running = true;
+        this.last = performance.now();
+        this.colorAge = Infinity;
+        requestAnimationFrame(t => this.frame(t));
+    }
+
+    measure() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.w = this.canvas.clientWidth;
+        this.h = this.canvas.clientHeight;
+        const pw = Math.round(this.w * dpr), ph = Math.round(this.h * dpr);
+        if (this.canvas.width !== pw || this.canvas.height !== ph) { this.canvas.width = pw; this.canvas.height = ph; }
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // Soft glowing dots in the player's colour, redrawn only when that colour changes
+    refreshColor() {
+        const css = getComputedStyle(this.card).getPropertyValue('--streak-color').trim() || '#ffffff';
+        if (css === this.color) return;
+        this.color = css;
+        const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        probe.fillStyle = css;
+        probe.fillRect(0, 0, 1, 1);
+        const rgb = Array.from(probe.getImageData(0, 0, 1, 1).data).slice(0, 3);
+        const dot = (white, alpha) => {
+            const c = document.createElement('canvas');
+            c.width = c.height = 64;
+            const g = c.getContext('2d');
+            const mix = rgb.map(v => Math.round(v + (255 - v) * white)).join(',');
+            const fill = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+            fill.addColorStop(0, `rgba(${mix},${alpha})`);
+            fill.addColorStop(0.45, `rgba(${rgb.join(',')},${alpha * 0.4})`);
+            fill.addColorStop(1, `rgba(${rgb.join(',')},0)`);
+            g.fillStyle = fill;
+            g.fillRect(0, 0, 64, 64);
+            return c;
+        };
+        this.flameDot = dot(0.1, 0.36);
+        this.hotDot = dot(0.5, 0.4);
+        this.emberDot = dot(0.8, 1);
+        this.rgb = rgb.join(',');
+    }
+
+    addFlame(cfg) {
+        const life = 0.45 + Math.random() * 0.45;
+        // flames in the middle reach higher than the ones at the edges
+        const x = Math.random() * this.w;
+        const reach = cfg.height * (0.55 + 0.45 * Math.sin(Math.PI * x / this.w)) * (0.6 + Math.random() * 0.6);
+        this.parts.push({
+            kind: 'flame', x, y: this.h + 4, vx: (Math.random() - 0.5) * 10, vy: -reach / life,
+            size: cfg.size * (0.7 + Math.random() * 0.6), life, age: 0, hot: Math.random() < 0.3, seed: Math.random() * 7
+        });
+    }
+
+    addEmber(burst) {
+        const life = burst ? 0.5 + Math.random() * 0.6 : 1 + Math.random() * 1.1;
+        this.parts.push({
+            kind: 'ember', x: Math.random() * (this.w || 180), y: (this.h || 64) + 2,
+            vx: (Math.random() - 0.5) * (burst ? 70 : 14), vy: -(burst ? 70 + Math.random() * 90 : 26 + Math.random() * 32),
+            size: 2.4 + Math.random() * 2.6, life, age: 0, seed: Math.random() * 7
+        });
+    }
+
+    addBolt(delay) {
+        this.bolts.push({ age: -delay, life: 0.24, x: 0.12 + Math.random() * 0.76, path: null });
+    }
+
+    // Jagged line made by splitting the strike in half again and again
+    boltPath(x) {
+        let pts = [[x * this.w, -2], [x * this.w + (Math.random() - 0.5) * 60, this.h + 2]];
+        for (let sway = 13; sway > 1.5; sway /= 2) {
+            const next = [pts[0]];
+            for (let i = 1; i < pts.length; i++) {
+                const a = pts[i - 1], b = pts[i];
+                next.push([(a[0] + b[0]) / 2 + (Math.random() - 0.5) * 2 * sway, (a[1] + b[1]) / 2], b);
+            }
+            pts = next;
+        }
+        const main = new Path2D();
+        pts.forEach((p, i) => i ? main.lineTo(p[0], p[1]) : main.moveTo(p[0], p[1]));
+        const fork = pts[Math.floor(pts.length * (0.3 + Math.random() * 0.3))];
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        main.moveTo(fork[0], fork[1]);
+        main.lineTo(fork[0] + dir * 9, fork[1] + 7);
+        main.lineTo(fork[0] + dir * 13, fork[1] + 17);
+        return main;
+    }
+
+    frame(now) {
+        const dt = Math.min(0.05, (now - this.last) / 1000);
+        this.last = now;
+        this.measure();
+        this.colorAge += dt;
+        if (this.colorAge > 0.5) { this.refreshColor(); this.colorAge = 0; }
+
+        const cfg = STREAK_LEVELS[this.level] || STREAK_LEVELS[0];
+        const ctx = this.ctx;
+        ctx.clearRect(0, 0, this.w, this.h);
+
+        this.debt.flame += cfg.flames * (this.w / 180) * dt;
+        this.debt.ember += cfg.embers * dt;
+        while (this.debt.flame >= 1) { this.debt.flame--; this.addFlame(cfg); }
+        while (this.debt.ember >= 1) { this.debt.ember--; this.addEmber(false); }
+        if (Math.random() < cfg.bolts * dt) this.addBolt(0);
+
+        ctx.globalCompositeOperation = 'lighter';
+        this.parts = this.parts.filter(p => (p.age += dt) < p.life);
+        this.parts.forEach(p => {
+            const k = p.age / p.life;
+            const sway = Math.sin(now / 160 + p.seed) * (p.kind === 'flame' ? 7 : 12);
+            p.x += (p.vx + sway) * dt;
+            p.y += p.vy * dt;
+            if (p.kind === 'flame') {
+                const s = p.size * (1 - k * 0.75);
+                ctx.globalAlpha = Math.min(1, k * 6) * (1 - k);
+                ctx.drawImage(p.hot && k < 0.5 ? this.hotDot : this.flameDot, p.x - s, p.y - s * 1.5, s * 2, s * 3);
+            } else {
+                const s = p.size * (1 - k * 0.5);
+                ctx.globalAlpha = (1 - k) * (0.75 + 0.25 * Math.sin(now / 60 + p.seed));
+                ctx.drawImage(this.emberDot, p.x - s, p.y - s, s * 2, s * 2);
+            }
+        });
+
+        this.bolts = this.bolts.filter(b => (b.age += dt) < b.life);
+        this.bolts.forEach(b => {
+            if (b.age < 0) return;
+            if (!b.path) b.path = this.boltPath(b.x);
+            const k = b.age / b.life;
+            const glow = k < 0.25 ? 1 : (k < 0.4 ? 0.25 : 1 - k);     // strike, dip, fade
+            ctx.globalAlpha = glow * 0.22;
+            ctx.fillStyle = `rgb(${this.rgb})`;
+            ctx.fillRect(0, 0, this.w, this.h);
+            ctx.lineJoin = 'round';
+            ctx.globalAlpha = glow * 0.55;
+            ctx.strokeStyle = `rgb(${this.rgb})`;
+            ctx.lineWidth = 5;
+            ctx.stroke(b.path);
+            ctx.globalAlpha = glow;
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 1.4;
+            ctx.stroke(b.path);
+        });
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+
+        // When a streak ends, let the last sparks burn out and then stop completely
+        if (!this.level && !this.parts.length && !this.bolts.length) {
+            ctx.clearRect(0, 0, this.w, this.h);
+            this.running = false;
+            return;
+        }
+        requestAnimationFrame(t => this.frame(t));
+    }
+}
+
 function applyStreakTier(el, streak) {
     if (!el) return;
+    streak = streak || 0;
 
-    el.classList.remove('streak-1', 'streak-2', 'streak-3', 'streak-4', 'streak-5');
+    const known = el.dataset.streak !== undefined;
+    const before = Number(el.dataset.streak || 0);
+    if (known && before === streak) return;     // nothing changed, leave the animation running
 
-    let tierClass = '';
-    if (streak >= 5) tierClass = 'streak-5';
-    else if (streak >= 4) tierClass = 'streak-4';
-    else if (streak >= 3) tierClass = 'streak-3';
-    else if (streak >= 2) tierClass = 'streak-2';
-    else if (streak >= 1) tierClass = 'streak-1';
+    const tier = getStreakTier(streak);
+    el.classList.remove('streak-1', 'streak-2', 'streak-3', 'streak-4', 'streak-5', 'streak-up');
+    if (tier) el.classList.add('streak-' + tier);
+    el.dataset.streak = streak;
+    el.title = streak ? `Win streak: ${streak}` : '';
 
-    if (tierClass) el.classList.add(tierClass);
+    el.querySelectorAll('.ts-pips i').forEach((pip, i) => pip.classList.toggle('on', i < tier));
+    const count = el.querySelector('.ts-pips span');
+    if (count) count.textContent = streak > 5 ? `x${streak}` : '';
 
-    el.dataset.streak = streak || 0;
-    el.title = streak ? `Hot streak: ${streak} win${streak === 1 ? '' : 's'}` : '';
+    if (!el._streakFx) el._streakFx = new StreakFx(el);
+    el._streakFx.setLevel(tier);
+
+    if (known && streak > before) {
+        void el.offsetWidth;
+        el.classList.add('streak-up');
+        el._streakFx.celebrate();
+    }
 }
 
 function updateHotStreakUI(streaks) {
