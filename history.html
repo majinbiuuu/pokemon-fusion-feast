@@ -484,6 +484,38 @@
       .st-sr-grid { grid-template-columns: 1fr; }
   }
 
+  /* --- EDIT + BACKUPS --- */
+  .edit-box { max-width: 94vw; max-height: 90vh; overflow-y: auto; box-sizing: border-box; }
+  .edit-box .game-row { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) 120px minmax(0, 1fr); }
+  .edit-box .game-input, .edit-box .game-select { box-sizing: border-box; min-width: 0; }
+  .edit-tools { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .edit-note { font-size: 0.75rem; font-weight: 700; color: #888; }
+  .edit-note:empty { display: none; }
+  .edit-note.warn { color: #ffb84d; }
+  .m-btn:disabled { opacity: 0.6; cursor: wait; }
+  .bk-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #222; }
+  .bk-tag { flex: 0 0 110px; font-size: 0.65rem; font-weight: 900; text-transform: uppercase; color: #999; }
+  .bk-tag.del { color: #ff6b6b; }
+  .bk-info { flex: 1; min-width: 0; }
+  .bk-main { font-size: 0.85rem; font-weight: 800; color: #eee; overflow-wrap: anywhere; }
+  .bk-sub { font-size: 0.7rem; color: #888; }
+  .bk-btn { padding: 7px 14px; }
+  .bk-empty { color: #888; font-weight: 700; padding: 20px 0; }
+
+    /* --- SEARCHABLE PICKER (mode, side, points, SP) --- */
+  .pick-list {
+      position: fixed; display: none; z-index: 3000; box-sizing: border-box;
+      max-height: 260px; overflow-y: auto; overscroll-behavior: contain;
+      background: #080808; border: 1px solid #444; border-radius: 8px;
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.6);
+  }
+  .pick-item { padding: 9px 12px; cursor: pointer; border-bottom: 1px solid #1a1a1a; color: #ddd; font-size: 0.85rem; font-weight: 700; }
+  .pick-item:last-child { border-bottom: none; }
+  .pick-item.saved { color: var(--theme-green); }
+  .pick-item.on { background: var(--theme-green); color: #000; }
+  .pick-note { font-size: 0.7rem; font-weight: 600; opacity: 0.7; margin-top: 2px; }
+  .pick-empty { padding: 10px 12px; color: #888; font-size: 0.8rem; font-weight: 700; }
+
 </style>
 </head>
 <body>
@@ -512,6 +544,10 @@
       <i class="fas fa-chart-bar"></i> Stats
     </button>
 
+    <button class="btn-secondary" id="btn-backups" onclick="openBackups()">
+      <i class="fas fa-history"></i> Backups
+    </button>
+
     <button class="btn-secondary" id="btn-redeem" onclick="openRedeemModal()">
       <i class="fas fa-ticket-alt"></i> Redeem
     </button>
@@ -530,7 +566,7 @@
   </div>
 
   <div class="modal-overlay" id="edit-modal">
-    <div class="modal-box">
+    <div class="modal-box edit-box">
       <div class="modal-title" id="modal-title">Edit Match</div>
       <input type="hidden" id="edit-id">
       
@@ -556,20 +592,37 @@
 
       <div class="form-group">
           <label class="form-lbl">Overall Winner</label>
-          <select class="form-in" id="in-winner" style="background:#000; border-color:#444;">
-          </select>
+          <select class="form-in" id="in-winner" style="background:#000; border-color:#444;" onchange="onWinnerPicked()"></select>
+          <div class="edit-note" id="edit-tally"></div>
       </div>
 
       <div class="form-group">
           <label class="form-lbl">Individual Game Records (Mode & Side Optional)</label>
-          <div id="games-container" style="display:flex; flex-direction:column; gap:5px;">
+          <div id="games-container" style="display:flex; flex-direction:column; gap:5px;"></div>
+          <div class="edit-tools">
+              <button type="button" class="btn-secondary" id="btn-add-game" onclick="addGameRow()"><i class="fas fa-plus"></i> Add Game</button>
+              <button type="button" class="btn-secondary" id="btn-fill-replays" onclick="fillFromReplays()"><i class="fas fa-magic"></i> Fill Winners From Replays</button>
           </div>
       </div>
 
+      <div class="edit-note" id="edit-status"></div>
       <div class="modal-btns">
         <button class="m-btn m-cancel" onclick="closeModal()">Cancel</button>
-        <button class="m-btn m-save" onclick="saveData()">Save</button>
+        <button class="m-btn m-save" id="btn-save-edit" onclick="saveData()">Save</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Backups Modal -->
+  <div class="modal-overlay" id="backup-modal" onclick="if(event.target === this) closeBackups()">
+    <div class="modal-box edit-box">
+      <div class="modal-title">Backups</div>
+      <div class="edit-tools">
+        <button class="btn-secondary" onclick="downloadHistory()"><i class="fas fa-download"></i> Download All Matches</button>
+        <button class="btn-secondary" id="btn-recover" onclick="recoverWinners()"></button>
+      </div>
+      <div id="backup-list"></div>
+      <div class="modal-btns"><button class="m-btn m-cancel" onclick="closeBackups()">Close</button></div>
     </div>
   </div>
 
@@ -649,6 +702,7 @@
 
   window.p1Name = "ALB"; window.p2Name = "BIU";
   let cachedRawData = null;
+  const openBlocks = new Set();   // matches expanded by the user stay open when the list refreshes
 
   window.addEventListener('message', (event) => {
       if(event.data) {
@@ -683,11 +737,10 @@
       document.getElementById('stat-hdr-p1').innerText = window.p1Name;
       document.getElementById('stat-hdr-p2').innerText = window.p2Name;
       if(cachedRawData) { updateStats(cachedRawData); renderAllMatches(cachedRawData); }
-      generateModalRows();
       syncRedeemWhoOptions();
   });
 
-  db.ref('history').limitToLast(250).on('value', snap => {
+  db.ref('history').on('value', snap => {
       cachedRawData = snap.val();
       updateStats(cachedRawData);
       renderAllMatches(cachedRawData);
@@ -697,26 +750,6 @@
 
   // Fallback: never keep the header hidden if the database is slow or offline
   setTimeout(() => document.body.classList.add('hist-ready'), 5000);
-
-  function generateModalRows() {
-      const c = document.getElementById('games-container');
-      c.innerHTML = '';
-      for(let i=0; i<5; i++) {
-          c.innerHTML += `
-            <div class="game-row">
-                <span class="game-label">G${i+1}</span>
-                <input class="game-input small" id="rec-mode-${i}" placeholder="Mode">
-                <input class="game-input small" id="rec-side-${i}" placeholder="Side Quest">
-                <select class="game-select" id="rec-res-${i}">
-                    <option value="-">-</option>
-                    <option value="A">P1</option>
-                    <option value="B">P2</option>
-                </select>
-                <input class="game-input" id="rec-link-${i}" placeholder="Link...">
-            </div>
-          `;
-      }
-  }
 
   function renderAllMatches(raw) {
   const container = document.getElementById('hist-list');
@@ -854,10 +887,10 @@ function syncRedeemWhoOptions() {
       let ts = data.timestamp || 0;
       let dateStr = new Date(ts).toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: 'numeric' });
       
-      let mode = data.dashSnapshot ? data.dashSnapshot.mode : (data.mode || "Mixed");
-      let side = data.dashSnapshot ? data.dashSnapshot.side : (data.side || "");
-      let points = data.dashSnapshot ? data.dashSnapshot.points : (data.points || "-");
-      let sp = data.dashSnapshot ? data.dashSnapshot.sp : (data.sp || "-");
+      let mode = esc(matchField(data, 'mode') || "Mixed");
+      let side = esc(matchField(data, 'side') || "");
+      let points = esc(matchField(data, 'points') || "-");
+      let sp = esc(matchField(data, 'sp') || "-");
 
       // Challenge Badge (Right Side)
       let isChallenge = (data.settings && data.settings.mode === 'Challenge');
@@ -879,28 +912,22 @@ else if (winnerRole === 'p2') {
     winColor = 'var(--p2-color)'; 
     winIcon = `<i class="fas fa-trophy" style="font-size:0.8rem; margin-right:2px; opacity:0.8"></i>`;
 }
-displayWinner = (displayWinner || "-").toUpperCase();
+displayWinner = esc(String(displayWinner || "-").toUpperCase());
 
       // Records
       let recordHtml = `<div class="rec-container">`;
-      let games = Array.isArray(data.record) ? data.record : [];
-      if(games.length === 0 && typeof data.record === 'string') {
-          let parts = data.record.split(/[\s-]+/);
-          parts.forEach(p => { if(p) games.push({ result: p }); });
-      }
+      let games = matchGames(data);
       if(games.length === 0) for(let k=0; k<3; k++) games.push({result:'-'});
 
       // Expandable Details Content
       let detailsHtml = "";
       games.forEach((r, idx) => {
-          let txt = r.result;
+          const role = gameRole(r.result, data);
+          let txt = esc(isBlankResult(r.result) ? '-' : r.result);
           let col = '#555';
           let bg = 'rgba(255,255,255,0.1)';
-          if(txt === 'ALB' || txt === 'A' || txt === window.p1Name || txt === 'P1') {
-              txt = window.p1Name.charAt(0); col = 'var(--p1-color)';
-          } else if(txt === 'BIU' || txt === 'B' || txt === window.p2Name || txt === 'P2') {
-              txt = window.p2Name.charAt(0); col = 'var(--p2-color)';
-          }
+          if(role === 'p1') { txt = esc(window.p1Name.charAt(0)); col = 'var(--p1-color)'; }
+          else if(role === 'p2') { txt = esc(window.p2Name.charAt(0)); col = 'var(--p2-color)'; }
           recordHtml += `<div class="rec-badge" style="color:${col}; border-color:${col}; background:${bg}">${txt}</div>`;
           
           // Show details if mode/side exists, regardless of challenge flag
@@ -908,8 +935,8 @@ displayWinner = (displayWinner || "-").toUpperCase();
               detailsHtml += `
                 <div class="det-item">
                     <div class="det-lbl">Game ${idx+1}</div>
-                    <div class="det-val"><span class="det-hl">Mode:</span> ${r.mode || '-'}</div>
-                    <div class="det-val"><span class="det-hl">Side:</span> ${r.side || '-'}</div>
+                    <div class="det-val"><span class="det-hl">Mode:</span> ${esc(r.mode || '-')}</div>
+                    <div class="det-val"><span class="det-hl">Side:</span> ${esc(r.side || '-')}</div>
                 </div>`;
           }
       });
@@ -921,7 +948,7 @@ displayWinner = (displayWinner || "-").toUpperCase();
       const linkCount = getLinkGameCount(links);
       for (let idx = 0; idx < linkCount; idx++) {
           let cleanLink = getLinkForGame(links, idx);
-          if(cleanLink) linkHtml += `<a href="${cleanLink}" target="_blank" class="link-chip">G${idx+1}</a>`;
+          if(cleanLink) linkHtml += `<a href="${esc(cleanLink)}" target="_blank" class="link-chip">G${idx+1}</a>`;
       }
       
       // SP Display (Next to side)
@@ -929,7 +956,7 @@ displayWinner = (displayWinner || "-").toUpperCase();
 
       // --- NEW 2-ROW STRUCTURE ---
       let html = `
-      <div class="match-block" id="block-${key}">
+      <div class="match-block${openBlocks.has(key) ? ' open' : ''}" id="block-${key}">
         <div class="match-date-row" onclick="toggleDetails('${key}')">
             <div class="date-left">
                 <div class="game-count">Game No. ${seasonGameNum}</div>
@@ -975,65 +1002,13 @@ displayWinner = (displayWinner || "-").toUpperCase();
             ${detailsHtml ? `<div class="det-grid">${detailsHtml}</div>` : '<div style="color:#666; font-style:italic">No additional game details recorded.</div>'}
         </div>
       </div>`;
-      container.innerHTML += html;
+      container.insertAdjacentHTML('beforeend', html);
   }
 
   function toggleDetails(id) {
       const block = document.getElementById('block-' + id);
-      block.classList.toggle('open');
+      if (block.classList.toggle('open')) openBlocks.add(id); else openBlocks.delete(id);
   }
-
-  function openModal() { document.getElementById('edit-modal').style.display = 'flex'; document.getElementById('modal-title').innerText = "Add Manual Match"; document.getElementById('edit-id').value = ""; clearInputs(); updateWinnerDropdown(); updateGameRows([]); }
-  function editEntry(key) {
-      db.ref('history/' + key).once('value').then(snap => {
-          const d = snap.val();
-          document.getElementById('edit-modal').style.display = 'flex'; document.getElementById('modal-title').innerText = "Edit Match"; document.getElementById('edit-id').value = key; updateWinnerDropdown();
-          let mode = d.dashSnapshot ? d.dashSnapshot.mode : (d.mode || "");
-          let side = d.dashSnapshot ? d.dashSnapshot.side : (d.side || "");
-          let points = d.dashSnapshot ? d.dashSnapshot.points : (d.points || "");
-          let sp = d.dashSnapshot ? d.dashSnapshot.sp : (d.sp || "");
-          document.getElementById('in-mode').value = mode; document.getElementById('in-side').value = side; document.getElementById('in-points').value = points; document.getElementById('in-sp').value = sp;
-          const winnerRole = getWinnerRoleFromMatch(d);
-let sel = document.getElementById('in-winner');
-
-if (winnerRole === 'p1') sel.value = window.p1Name;
-else if (winnerRole === 'p2') sel.value = window.p2Name;
-else sel.value = d.winner || '-';
-          updateGameRows(d.record || [], d.links || []);
-      });
-  }
-  function updateWinnerDropdown() { document.getElementById('in-winner').innerHTML = `<option value="${window.p1Name}">P1 - ${window.p1Name}</option><option value="${window.p2Name}">P2 - ${window.p2Name}</option><option value="-">No Winner</option>`; }
-  
-  function updateGameRows(record, links) { 
-      if(!record) record = []; 
-      if(!links) links = []; 
-      for(let i=0; i<5; i++) { 
-          let recVal = '-'; 
-          let mVal = "";
-          let sVal = "";
-          
-          // Handle record which now contains {result, mode, side}
-          if(record[i]) { 
-              let r = record[i].result; 
-              if(r === 'A' || r === 'ALB') recVal = 'A'; 
-              else if(r === 'B' || r === 'BIU') recVal = 'B'; 
-              
-              mVal = record[i].mode || "";
-              sVal = record[i].side || "";
-          } 
-          
-          document.getElementById(`rec-mode-${i}`).value = mVal;
-          document.getElementById(`rec-side-${i}`).value = sVal;
-          
-          let sel = document.getElementById(`rec-res-${i}`); 
-          sel.innerHTML = `<option value="-" ${recVal==='-'?'selected':''}>-</option><option value="A" ${recVal==='A'?'selected':''}>P1</option><option value="B" ${recVal==='B'?'selected':''}>P2</option>`; 
-          
-          document.getElementById(`rec-link-${i}`).value = getLinkForGame(links, i); 
-      } 
-  }
-  
-  function closeModal() { document.getElementById('edit-modal').style.display = 'none'; }
-  function clearInputs() { ['in-mode','in-side','in-points','in-sp'].forEach(id => document.getElementById(id).value = ""); }
 
   // Replay links are stored as "G{n}: url" (same as Play + Mobile). Look up by game number so a
   // missing G1 link can't shift G2's link into G1. Untagged legacy lists fall back to position.
@@ -1078,45 +1053,476 @@ else sel.value = d.winner || '-';
     return null;
 }
   
-  function saveData() {
-      const id = document.getElementById('edit-id').value; 
-      let record = []; 
-      let links = [];
-      for(let i=0; i<5; i++) { 
-          let res = document.getElementById(`rec-res-${i}`).value; 
-          let link = document.getElementById(`rec-link-${i}`).value; 
-          let m = document.getElementById(`rec-mode-${i}`).value;
-          let s = document.getElementById(`rec-side-${i}`).value;
-          
-          // Keep one row per game so indexes stay aligned (trailing empties trimmed below)
-          record.push({ result: res, mode: m, side: s }); 
-          links.push(link ? `G${i+1}: ${link}` : ''); 
+  /* ==========================================================
+     READING A SAVED MATCH
+     Play, Mobile and this page store matches in slightly different
+     shapes. Everything below reads them all the same way.
+     ========================================================== */
+  const MAX_GAMES = 7;
+
+  function hasVal(v) { return v !== undefined && v !== null && String(v).trim() !== ''; }
+
+  // Edits are stored at the top level, Play stores its board in dashSnapshot. The edit wins.
+  function matchField(d, f) {
+      if (d && hasVal(d[f])) return d[f];
+      if (d && d.dashSnapshot && hasVal(d.dashSnapshot[f])) return d.dashSnapshot[f];
+      return '';
+  }
+
+  // Always returns a clean list of game objects, whatever shape the record was saved in
+  function matchGames(d) {
+      const rec = d && d.record;
+      let games = [];
+      if (Array.isArray(rec)) games = Array.from(rec);
+      else if (typeof rec === 'string') games = rec.split(/[\s-]+/).filter(Boolean);
+      else if (rec && typeof rec === 'object') Object.keys(rec).forEach(k => { games[parseInt(k, 10)] = rec[k]; });
+      return Array.from(games, g => (g && typeof g === 'object') ? g : { result: g || '-' });
+  }
+
+  function isBlankResult(r) { const v = String(r ?? '').trim(); return !v || v === '-'; }
+
+  // Who won one game: 'p1', 'p2' or null. Pass the match too, so names from before a rename still work.
+  function gameRole(result, match) {
+      if (isBlankResult(result)) return null;
+      const up = s => String(s || '').trim().toUpperCase();
+      const r = up(result), w = up(match && match.winner);
+      const known = match && (match.winnerRole === 'p1' || match.winnerRole === 'p2') ? match.winnerRole : null;
+
+      if (known && r === w) return known;
+      if (['A', 'ALB', 'P1'].includes(r)) return 'p1';
+      if (['B', 'BIU', 'P2'].includes(r)) return 'p2';
+      if (r === up(window.p1Name)) return 'p1';
+      if (r === up(window.p2Name)) return 'p2';
+      // An old name that isn't the match winner's old name belongs to the other player
+      if (known && w && w !== '-') return known === 'p1' ? 'p2' : 'p1';
+      return null;
+  }
+
+  function formatGameCount(d) {
+      const f = d && d.settings && d.settings.format;
+      return f === 'BO5' ? 5 : f === 'BO3' ? 3 : 0;
+  }
+
+  // Winner of a game according to its saved Showdown replay: 'A', 'B' or null
+  function resultFromReplay(rep) {
+      if (!rep || rep.error || rep.tie || !rep.winner) return null;
+      const al = window.replayAliases || {};
+      const w = al[toShowdownId(rep.winner)];
+      if (w === 'A' || w === 'B') return w;
+      const l = al[toShowdownId(rep.loser)];
+      if (l === 'A' || l === 'B') return l === 'A' ? 'B' : 'A';
+      return null;
+  }
+
+  /* ==========================================================
+     SAFE WRITES
+     Every edit or delete stores the previous version in
+     historyBackups in the SAME write, so both happen or neither does.
+     ========================================================== */
+  let pendingWrites = 0;
+
+  function addBackup(root, key, action) {
+      const before = cachedRawData && cachedRawData[key];
+      if (!before) return;
+      root['historyBackups/' + db.ref('historyBackups').push().key] = {
+          key, action, at: firebase.database.ServerValue.TIMESTAMP, data: before
+      };
+  }
+
+  async function writeRoot(root) {
+      pendingWrites++;
+      try { await db.ref().update(root); }
+      finally { pendingWrites--; }
+  }
+
+  function commitHistory(key, updates, action) {
+      const root = {};
+      Object.keys(updates).forEach(p => { root[`history/${key}/${p}`] = updates[p] === undefined ? null : updates[p]; });
+      addBackup(root, key, action || 'edit');
+      return writeRoot(root);
+  }
+
+  function removeHistory(key) {
+      const root = { ['history/' + key]: null };
+      addBackup(root, key, 'delete');
+      return writeRoot(root).catch(err => {
+          console.error(err);
+          alert('Delete failed, nothing was removed: ' + (err?.message || err));
+      });
+  }
+
+  window.addEventListener('beforeunload', e => {
+      if (pendingWrites > 0 || isEditDirty()) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  /* ==========================================================
+     ADD / EDIT MATCH
+     ========================================================== */
+  let editStart = null;           // what the form showed when it opened
+  let editWinnerTouched = false;  // stop auto-picking the winner once the user picks one
+  let editSession = 0;
+
+  function isEditOpen() { return document.getElementById('edit-modal').style.display === 'flex'; }
+  function isEditDirty() { return isEditOpen() && !!editStart && JSON.stringify(readEditForm()) !== JSON.stringify(editStart); }
+
+  // The values the form shows for a match. "keep" = a saved name we can't match to a player: never dropped.
+  function formStateFromMatch(d, minRows) {
+      const games = matchGames(d);
+      const count = Math.max(minRows || 0, formatGameCount(d), games.length, getLinkGameCount(d && d.links));
+      const role = getWinnerRoleFromMatch(d);
+      return {
+          mode: String(matchField(d, 'mode')), side: String(matchField(d, 'side')),
+          points: String(matchField(d, 'points')), sp: String(matchField(d, 'sp')),
+          winner: role || (isBlankResult(d && d.winner) ? '-' : 'keep'),
+          games: Array.from({ length: count }, (_, i) => {
+              const g = games[i] || {}, gr = gameRole(g.result, d);
+              return {
+                  result: gr === 'p1' ? 'A' : gr === 'p2' ? 'B' : isBlankResult(g.result) ? '-' : 'keep',
+                  mode: String(g.mode ?? ''), side: String(g.side ?? ''),
+                  link: getLinkForGame(d && d.links, i)
+              };
+          })
+      };
+  }
+
+  function readEditForm() {
+      const val = id => document.getElementById(id).value;
+      return {
+          mode: val('in-mode'), side: val('in-side'), points: val('in-points'), sp: val('in-sp'),
+          winner: val('in-winner'),
+          games: Array.from(document.querySelectorAll('#games-container .game-row'), row => ({
+              result: row.querySelector('.g-res').value,
+              mode: row.querySelector('.g-mode').value,
+              side: row.querySelector('.g-side').value,
+              link: row.querySelector('.g-link').value
+          }))
+      };
+  }
+
+  function addGameRow(g, oldName) {
+      const box = document.getElementById('games-container');
+      const n = box.children.length + 1;
+      const v = g || { result: '-', mode: '', side: '', link: '' };
+      const row = document.createElement('div');
+      row.className = 'game-row';
+      row.innerHTML = `
+          <span class="game-label">G${n}</span>
+          <input class="game-input small g-mode" placeholder="Mode">
+          <input class="game-input small g-side" placeholder="Side Quest">
+          <select class="game-select g-res" onchange="onGameResultChange()">
+              <option value="-">-</option>
+              <option value="A">${esc(window.p1Name)}</option>
+              <option value="B">${esc(window.p2Name)}</option>
+              ${v.result === 'keep' ? `<option value="keep">${esc(oldName)} (saved)</option>` : ''}
+          </select>
+          <input class="game-input g-link" placeholder="Link...">`;
+      row.querySelector('.g-mode').value = v.mode;
+      row.querySelector('.g-side').value = v.side;
+      row.querySelector('.g-res').value = v.result;
+      row.querySelector('.g-link').value = v.link;
+      box.appendChild(row);
+      document.getElementById('btn-add-game').style.display = n >= MAX_GAMES ? 'none' : '';
+  }
+
+  function showEditForm(key, d) {
+      editSession++;
+      const s = formStateFromMatch(d, 3);
+      const games = matchGames(d);
+
+      document.getElementById('modal-title').innerText = key ? 'Edit Match' : 'Add Manual Match';
+      document.getElementById('edit-id').value = key || '';
+      document.getElementById('in-mode').value = s.mode;
+      document.getElementById('in-side').value = s.side;
+      document.getElementById('in-points').value = s.points;
+      document.getElementById('in-sp').value = s.sp;
+
+      document.getElementById('in-winner').innerHTML = `
+          <option value="p1">P1 - ${esc(window.p1Name)}</option>
+          <option value="p2">P2 - ${esc(window.p2Name)}</option>
+          <option value="-">No Winner</option>
+          ${s.winner === 'keep' ? `<option value="keep">${esc(d.winner)} (saved)</option>` : ''}`;
+      document.getElementById('in-winner').value = s.winner;
+
+      document.getElementById('games-container').innerHTML = '';
+      s.games.forEach((g, i) => addGameRow(g, games[i] && games[i].result));
+
+      // Offer to fill in winners that are missing but known from the saved replays
+      const reps = (d && d.replays) || {};
+      const canFill = s.games.some((g, i) => g.result === '-' && resultFromReplay(reps['G' + (i + 1)]));
+      document.getElementById('btn-fill-replays').style.display = canFill ? '' : 'none';
+
+      editWinnerTouched = !!key;
+      setEditStatus('');
+      setEditBusy(false);
+      document.getElementById('edit-modal').style.display = 'flex';
+      editStart = readEditForm();
+      updateTally();
+  }
+
+  function openModal() { showEditForm('', {}); }
+  function editEntry(key) {
+      const d = cachedRawData && cachedRawData[key];
+      if (!d) return alert('That match no longer exists.');
+      showEditForm(key, d);
+  }
+
+  function countResults() {
+      const g = readEditForm().games;
+      return { a: g.filter(x => x.result === 'A').length, b: g.filter(x => x.result === 'B').length };
+  }
+  function updateTally() {
+      const { a, b } = countResults();
+      const w = document.getElementById('in-winner').value;
+      const lead = a > b ? 'p1' : b > a ? 'p2' : null;
+      const el = document.getElementById('edit-tally');
+      const mismatch = !!lead && w !== 'keep' && w !== lead;
+      el.classList.toggle('warn', mismatch);
+      el.textContent = (a || b)
+          ? `Games: ${window.p1Name} ${a} - ${b} ${window.p2Name}` + (mismatch ? '. This does not match the overall winner.' : '')
+          : '';
+  }
+  function onGameResultChange() {
+      if (!editWinnerTouched) {
+          const { a, b } = countResults();
+          document.getElementById('in-winner').value = a > b ? 'p1' : b > a ? 'p2' : '-';
+      }
+      updateTally();
+  }
+  function onWinnerPicked() { editWinnerTouched = true; updateTally(); }
+
+  function fillFromReplays() {
+      const d = (cachedRawData || {})[document.getElementById('edit-id').value] || {};
+      const reps = d.replays || {};
+      document.querySelectorAll('#games-container .game-row').forEach((row, i) => {
+          const sel = row.querySelector('.g-res');
+          const r = sel.value === '-' ? resultFromReplay(reps['G' + (i + 1)]) : null;
+          if (r) sel.value = r;
+      });
+      document.getElementById('btn-fill-replays').style.display = 'none';
+      onGameResultChange();
+  }
+
+  function setEditStatus(msg, isError) {
+      const el = document.getElementById('edit-status');
+      el.textContent = msg;
+      el.classList.toggle('warn', !!isError);
+  }
+  function setEditBusy(busy) {
+      const b = document.getElementById('btn-save-edit');
+      b.disabled = busy;
+      b.innerText = busy ? 'Saving...' : 'Save';
+  }
+
+  function closeModal(force) {
+      const saving = document.getElementById('btn-save-edit').disabled;
+      if (!force && !saving && isEditDirty() && !confirm('Discard your unsaved changes?')) return;
+      document.getElementById('edit-modal').style.display = 'none';
+      editStart = null;
+      editSession++;
+  }
+
+  async function saveData() {
+      if (document.getElementById('btn-save-edit').disabled) return;
+      const id = document.getElementById('edit-id').value;
+      const form = readEditForm();
+      if (id && !isEditDirty()) return closeModal(true);
+
+      const latest = id ? (cachedRawData && cachedRawData[id]) : {};
+      if (!latest) return setEditStatus('This match was deleted while you were editing. Restore it from Backups, then edit it again.', true);
+
+      // Only fields you changed are replaced. Anything the other player changed meanwhile stays.
+      const now = formStateFromMatch(latest, form.games.length);
+      const pick = (mine, start, theirs) => mine !== start ? mine : theirs;
+      const top = f => pick(form[f], editStart[f], now[f]).trim();
+
+      const oldGames = matchGames(latest);
+      const games = now.games.map((cur, i) => {
+          const mine = form.games[i], start = editStart.games[i] || { result: '-', mode: '', side: '', link: '' };
+          if (!mine) return cur;
+          const out = {};
+          ['result', 'mode', 'side', 'link'].forEach(f => { out[f] = pick(mine[f], start[f], cur[f]); });
+          out.link = out.link.trim();
+          return out;
+      });
+      const isEmpty = g => g.result === '-' && !g.mode.trim() && !g.side.trim() && !g.link;
+      while (games.length > formatGameCount(latest) && isEmpty(games[games.length - 1])) games.pop();
+
+      // Start from the saved game so extra details (per-game SP, points...) are kept.
+      // Winners are stored as A / B, so renaming a player can never break them.
+      const record = games.map((g, i) => {
+          const out = { ...(oldGames[i] || {}) };
+          if (g.result !== 'keep') out.result = g.result;
+          if (g.mode.trim() || 'mode' in out) out.mode = g.mode.trim();
+          if (g.side.trim() || 'side' in out) out.side = g.side.trim();
+          return out;
+      });
+      const links = games.map((g, i) => g.link ? `G${i + 1}: ${g.link}` : '');
+      while (links.length && !links[links.length - 1]) links.pop();
+
+      const w = pick(form.winner, editStart.winner, now.winner);
+      const updates = {
+          mode: top('mode'), side: top('side'), points: top('points'), sp: top('sp'),
+          winner: w === 'p1' ? window.p1Name : w === 'p2' ? window.p2Name : w === 'keep' ? latest.winner : '-',
+          winnerRole: w === 'p1' || w === 'p2' ? w : null,
+          record, links
+      };
+
+      // Matches saved from Play keep their own copy of these. Update both so nothing shows old values.
+      if (latest.dashSnapshot) ['mode', 'side', 'points', 'sp'].forEach(f => { updates['dashSnapshot/' + f] = updates[f]; });
+
+      // A changed link means its old replay stats belong to a different game
+      const toRead = [];
+      for (let i = 0; i < Math.max(games.length, now.games.length); i++) {
+          const g = 'G' + (i + 1);
+          const before = now.games[i] ? replayIdFromLink(now.games[i].link) : null;
+          const after = games[i] ? replayIdFromLink(games[i].link) : null;
+          if (before === after) continue;
+          if (latest.replays && latest.replays[g]) updates['replays/' + g] = null;
+          if (after) toRead.push({ g, id: after, i });
       }
 
-      while (record.length && record[record.length - 1].result === '-' && !record[record.length - 1].mode && !record[record.length - 1].side) record.pop();
-      while (links.length && !links[links.length - 1]) links.pop();
-      
-      const winnerValue = document.getElementById('in-winner').value;
+      let key = id;
+      if (!id) {
+          key = db.ref('history').push().key;
+          updates.timestamp = firebase.database.ServerValue.TIMESTAMP;
+          updates.settings = { mode: 'Regular', format: games.length > 3 ? 'BO5' : 'BO3' };
+      }
 
-const payload = { 
-    mode: document.getElementById('in-mode').value, 
-    side: document.getElementById('in-side').value, 
-    points: document.getElementById('in-points').value, 
-    sp: document.getElementById('in-sp').value, 
-    winner: winnerValue, 
-    winnerRole: getWinnerRoleFromMatch({ winner: winnerValue }),
-    record: record, 
-    links: links, 
-    timestamp: id ? undefined : firebase.database.ServerValue.TIMESTAMP 
-};
-      
-      if(!id) payload.timestamp = firebase.database.ServerValue.TIMESTAMP; else delete payload.timestamp; 
-      if(id) db.ref('history/' + id).update(payload); else db.ref('history').push(payload);
-      closeModal();
+      const session = editSession;
+      setEditBusy(true);
+      setEditStatus('');
+      const slow = setTimeout(() => {
+          if (session === editSession) setEditStatus('Still waiting for the connection. Keep this page open so the save can finish.', true);
+      }, 8000);
+      try {
+          await commitHistory(key, updates, 'edit');   // finishes only when the database confirms it
+          if (session === editSession) closeModal(true);
+          readNewReplays(key, toRead);
+      } catch (err) {
+          console.error('Save failed', err);
+          const msg = 'Save failed, your changes are still here: ' + (err?.message || err);
+          if (session === editSession) { setEditBusy(false); setEditStatus(msg, true); }
+          else alert(msg);
+      } finally { clearTimeout(slow); }
   }
-  
-  function deleteEntry(key) { if(confirm("Delete this match?")) db.ref('history/' + key).remove(); }
 
+  // Reads replay stats for links that were just added or changed.
+  // If it fails the link is still saved, and Stats > Read Old Links can try again.
+  async function readNewReplays(key, list) {
+      for (const { g, id, i } of list) {
+          try {
+              const res = await fetch(`https://replay.pokemonshowdown.com/${id}.json`);
+              if (!res.ok) continue;
+              const summary = parseShowdownReplay(await res.json());
+              summary.id = id;
+              summary.url = `https://replay.pokemonshowdown.com/${id}`;
+              const m = cachedRawData && cachedRawData[key];
+              if (m && replayIdFromLink(getLinkForGame(m.links, i)) === id) await db.ref(`history/${key}/replays/${g}`).set(summary);
+          } catch (err) { console.warn('Replay read failed:', id, err); }
+      }
+  }
+
+  function deleteEntry(key) { if (confirm('Delete this match? You can bring it back from Backups.')) removeHistory(key); }
+
+  /* ==========================================================
+     BACKUPS
+     ========================================================== */
+  let backupList = {};
+
+  function openBackups() {
+      document.getElementById('backup-modal').style.display = 'flex';
+      const n = findLostWinners().total;
+      const btn = document.getElementById('btn-recover');
+      btn.style.display = n ? '' : 'none';
+      btn.innerText = `Recover ${n} missing winner${n === 1 ? '' : 's'}`;
+      loadBackups();
+  }
+  function closeBackups() { document.getElementById('backup-modal').style.display = 'none'; }
+
+  function describeEntry(d) {
+      if (!d) return '';
+      if (d.separator) return [d.title || d.subtype, d.notes].filter(Boolean).join(' - ');
+      const roles = matchGames(d).map(g => gameRole(g.result, d));
+      const role = getWinnerRoleFromMatch(d);
+      const who = role === 'p1' ? window.p1Name : role === 'p2' ? window.p2Name : (isBlankResult(d.winner) ? 'No winner' : d.winner);
+      const score = `${roles.filter(r => r === 'p1').length}-${roles.filter(r => r === 'p2').length}`;
+      return `${matchField(d, 'mode') || 'Mixed'} · ${who} · ${score}`;
+  }
+
+  async function loadBackups() {
+      const box = document.getElementById('backup-list');
+      box.innerHTML = '<div class="bk-empty">Loading...</div>';
+      try {
+          backupList = (await db.ref('historyBackups').limitToLast(100).once('value')).val() || {};
+      } catch (err) {
+          box.innerHTML = `<div class="bk-empty">Backups could not be loaded: ${esc(err?.message || err)}</div>`;
+          return;
+      }
+      const label = { edit: 'Before edit', delete: 'Deleted', restore: 'Before restore', recover: 'Before recovery' };
+      const rows = Object.entries(backupList).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+      box.innerHTML = rows.length ? rows.map(([bid, b]) => `
+          <div class="bk-row">
+              <span class="bk-tag ${b.action === 'delete' ? 'del' : ''}">${label[b.action] || 'Saved'}</span>
+              <div class="bk-info">
+                  <div class="bk-main">${esc(describeEntry(b.data))}</div>
+                  <div class="bk-sub">Played ${new Date(b.data?.timestamp || 0).toLocaleString()} · changed ${new Date(b.at || 0).toLocaleString()}</div>
+              </div>
+              <button class="m-btn m-cancel bk-btn" onclick="restoreBackup('${bid}')">Restore</button>
+          </div>`).join('')
+          : '<div class="bk-empty">No backups yet. One is made every time a match is edited or deleted here.</div>';
+  }
+
+  async function restoreBackup(bid) {
+      const b = backupList[bid];
+      if (!b || !b.key || !b.data) return;
+      if (!confirm('Restore this version? The current version is backed up first.')) return;
+      const root = { ['history/' + b.key]: b.data };
+      addBackup(root, b.key, 'restore');
+      try { await writeRoot(root); loadBackups(); }
+      catch (err) { alert('Restore failed: ' + (err?.message || err)); }
+  }
+
+  // Games with no winner saved, where the saved replay still knows who won
+  function findLostWinners() {
+      const fixes = {};
+      let total = 0;
+      Object.entries(cachedRawData || {}).forEach(([key, d]) => {
+          if (!d || d.separator || !d.replays) return;
+          const record = matchGames(d).map(g => ({ ...g }));
+          let n = 0;
+          for (let i = 0; i < MAX_GAMES; i++) {
+              const r = resultFromReplay(d.replays['G' + (i + 1)]);
+              if (!r || !isBlankResult(record[i] && record[i].result)) continue;
+              while (record.length <= i) record.push({ result: '-' });
+              record[i].result = r;
+              n++;
+          }
+          if (n) { fixes[key] = record; total += n; }
+      });
+      return { fixes, total };
+  }
+
+  async function recoverWinners() {
+      const { fixes, total } = findLostWinners();
+      if (!total) return;
+      if (!confirm(`Fill in ${total} missing game winner(s) across ${Object.keys(fixes).length} match(es) using their saved replays? Overall winners are not changed.`)) return;
+      const root = {};
+      Object.keys(fixes).forEach(key => { root[`history/${key}/record`] = fixes[key]; addBackup(root, key, 'recover'); });
+      try { await writeRoot(root); openBackups(); }
+      catch (err) { alert('Recovery failed, nothing was changed: ' + (err?.message || err)); }
+  }
+
+  async function downloadHistory() {
+      try {
+          const all = (await db.ref('history').once('value')).val() || {};
+          const url = URL.createObjectURL(new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' }));
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `match-history-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+      } catch (err) { alert('Download failed: ' + (err?.message || err)); }
+  }
 
   /* --------------------
      Redeem & Season logic
@@ -1162,7 +1568,7 @@ const payload = {
 
   console.log('[saveRedeem] editId=', editId, 'payload=', payload);
 
-  return ref.update(payload)
+  return commitHistory(ref.key, payload, 'edit')
     .then(() => {
       console.log('[saveRedeem] saved OK');
       closeRedeemModal();
@@ -1222,7 +1628,7 @@ const payload = {
 
   console.log('[saveSeason] editId=', editId, 'payload=', payload);
 
-  return ref.update(payload)
+  return commitHistory(ref.key, payload, 'edit')
     .then(() => {
       console.log('[saveSeason] saved OK');
       closeSeasonModal();
@@ -1243,7 +1649,7 @@ const payload = {
   }
 
   function deleteSeparator(key) {
-      if(confirm("Delete this entry?")) db.ref('history/' + key).remove();
+      if(confirm("Delete this entry? You can bring it back from Backups.")) removeHistory(key);
   }
 
   /* =====================================================================
@@ -1426,14 +1832,6 @@ const payload = {
      ========================================================== */
   const MODE_MIN_GAMES = 3;   // games needed before a mode can appear in "Best Win Rate"
 
-  function modeRoleFromResult(res) {
-      const r = String(res || '').trim().toUpperCase();
-      if (!r || r === '-') return null;
-      if ([String(window.p1Name || '').trim().toUpperCase(), 'ALB', 'P1', 'A'].includes(r)) return 'p1';
-      if ([String(window.p2Name || '').trim().toUpperCase(), 'BIU', 'P2', 'B'].includes(r)) return 'p2';
-      return null;
-  }
-
   function collectModeStats(scope) {
       const raw = cachedRawData || {};
       const entries = Object.entries(raw).sort((a, b) => (a[1]?.timestamp || 0) - (b[1]?.timestamp || 0));
@@ -1457,18 +1855,15 @@ const payload = {
           if (!m || m.separator) return;
           if ((m.timestamp || 0) < seasonStart) return;
 
-          let overall = m.dashSnapshot ? m.dashSnapshot.mode : m.mode;
+          let overall = matchField(m, 'mode');
           overall = String(overall || '').trim();
           if (overall.toLowerCase() === 'mixed') overall = '';
 
-          let games = Array.isArray(m.record) ? m.record : (m.record && typeof m.record === 'object' ? Object.values(m.record) : []);
-          if (!games.length && typeof m.record === 'string') {
-              games = m.record.split(/[\s-]+/).filter(Boolean).map(p => ({ result: p }));
-          }
+          const games = matchGames(m);
 
           let counted = 0;
           games.forEach(g => {
-              const role = modeRoleFromResult(g && g.result);
+              const role = gameRole(g.result, m);
               if (!role) return;
               add((g.mode && String(g.mode).trim()) || overall, role);
               counted++;
@@ -1964,6 +2359,131 @@ const payload = {
         out.winnerRemaining = out.winnerSide ? out[out.winnerSide].remaining : null;
         return out;
     }
+  /* ==========================================================
+     SEARCHABLE PICKER
+     Same options as the Play cards: they come from the Library,
+     and follow any folder change made in Library > Play Rolls.
+     ========================================================== */
+  const PICK_FOLDERS = {
+      mode:   { source: 'library/gameModes', old: 'Game Modes' },
+      side:   { source: 'library/sides',     old: 'Side Options' },
+      points: { source: 'library/points',    old: 'Points List' },
+      sp:     { source: 'library/sp',        old: 'SP List' }
+  };
+  const pickData = { library: {}, libraryCustom: {}, rolls: [] };
+  let pickInput = null, pickItems = [], pickIndex = -1;
+
+  const pickBox = document.createElement('div');
+  pickBox.className = 'pick-list';
+  document.body.appendChild(pickBox);
+
+  db.ref('library').on('value', s => { pickData.library = s.val() || {}; });
+  db.ref('libraryCustom').on('value', s => { pickData.libraryCustom = s.val() || {}; });
+  db.ref('playConfig/rolls').on('value', s => { pickData.rolls = Object.values(s.val() || {}).filter(Boolean); });
+
+  function pickFolder(path, old) {
+      const cut = String(path).indexOf('/');
+      const root = pickData[path.slice(0, cut)] || {};
+      const raw = root[path.slice(cut + 1)] || (old && root[old]) || [];
+      return Object.values(raw)
+          .map(x => (x && typeof x === 'object') ? { text: String(x.text ?? ''), note: String(x.note ?? '') } : { text: String(x ?? ''), note: '' })
+          .filter(x => x.text.trim());
+  }
+
+  function pickOptions(type) {
+      const def = PICK_FOLDERS[type];
+      const roll = pickData.rolls.find(r => r.id === type);
+      let list = roll && roll.source ? pickFolder(roll.source, roll.source === def.source ? def.old : '') : [];
+      if (!list.length) list = pickFolder(def.source, def.old);
+      const seen = new Set();
+      list = list.filter(o => !seen.has(o.text) && seen.add(o.text));
+      // Modes and sides are A to Z like in Play. Points and SP keep the Library order.
+      return type === 'mode' || type === 'side' ? list.sort((a, b) => a.text.localeCompare(b.text)) : list;
+  }
+
+  // Which list an input uses. Covers the main boxes and the Mode / Side box of every game row.
+  function pickType(el) {
+      if (!el || !el.matches || !el.matches('#edit-modal input')) return null;
+      if (el.classList.contains('g-mode')) return 'mode';
+      if (el.classList.contains('g-side')) return 'side';
+      return { 'in-mode': 'mode', 'in-side': 'side', 'in-points': 'points', 'in-sp': 'sp' }[el.id] || null;
+  }
+
+  function openPick(el, search) {
+      const type = pickType(el);
+      if (!type) return;
+      pickInput = el;
+      el.autocomplete = 'off';
+      const typed = el.value.trim().toLowerCase();
+      const all = pickOptions(type);
+      // Opening shows everything. Typing filters, with names that start with the text first.
+      pickItems = search && typed
+          ? all.filter(o => o.text.toLowerCase().includes(typed))
+               .sort((a, b) => b.text.toLowerCase().startsWith(typed) - a.text.toLowerCase().startsWith(typed))
+          : all;
+      pickIndex = search && typed ? (pickItems.length ? 0 : -1) : pickItems.findIndex(o => o.text.trim().toLowerCase() === typed);
+
+      pickBox.innerHTML = pickItems.length
+          ? pickItems.map((o, i) => `
+              <div class="pick-item${o.text.trim().toLowerCase() === typed ? ' saved' : ''}" data-i="${i}">
+                  ${esc(o.text)}${o.note ? `<div class="pick-note">${esc(o.note)}</div>` : ''}
+              </div>`).join('')
+          : `<div class="pick-empty">${all.length ? 'No match. Your own text will be saved.' : 'Nothing in this Library folder yet.'}</div>`;
+      pickBox.style.display = 'block';
+      placePick();
+      pickBox.scrollTop = 0;
+      markPick(true);
+  }
+
+  function placePick() {
+      const r = pickInput.getBoundingClientRect();
+      const below = window.innerHeight - r.bottom - 12, above = r.top - 12;
+      const up = below < 180 && above > below;
+      const width = Math.min(Math.max(r.width, 220), window.innerWidth - 16);
+      pickBox.style.width = width + 'px';
+      pickBox.style.left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) + 'px';
+      pickBox.style.maxHeight = Math.min(260, up ? above : below) + 'px';
+      pickBox.style.top = up ? 'auto' : (r.bottom + 4) + 'px';
+      pickBox.style.bottom = up ? (window.innerHeight - r.top + 4) + 'px' : 'auto';
+  }
+
+  function markPick(scroll) {
+      pickBox.querySelectorAll('.pick-item').forEach((el, i) => el.classList.toggle('on', i === pickIndex));
+      const on = pickBox.querySelector('.pick-item.on');
+      if (on && scroll) on.scrollIntoView({ block: 'nearest' });
+  }
+
+  function closePick() { pickBox.style.display = 'none'; pickInput = null; }
+  function choosePick(i) {
+      if (pickInput && pickItems[i]) pickInput.value = pickItems[i].text;
+      closePick();
+  }
+
+  document.addEventListener('focusin', e => { if (pickType(e.target)) { openPick(e.target); e.target.select(); } else closePick(); });
+  document.addEventListener('focusout', e => { if (e.target === pickInput) closePick(); });
+  document.addEventListener('click', e => { if (!pickInput && e.target === document.activeElement && pickType(e.target)) openPick(e.target); });
+  document.addEventListener('input', e => { if (pickType(e.target)) openPick(e.target, true); });
+  document.addEventListener('keydown', e => {
+      if (!pickType(e.target)) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (!pickInput) return openPick(e.target);
+          if (!pickItems.length) return;
+          const step = e.key === 'ArrowDown' ? 1 : -1;
+          pickIndex = pickIndex < 0 ? (step > 0 ? 0 : pickItems.length - 1) : (pickIndex + step + pickItems.length) % pickItems.length;
+          markPick(true);
+      } else if (e.key === 'Enter' && pickInput) { e.preventDefault(); choosePick(pickIndex); }
+      else if (e.key === 'Escape' && pickInput) { e.stopPropagation(); closePick(); }
+  });
+
+  pickBox.addEventListener('mousedown', e => e.preventDefault());   // keep the text box focused
+  pickBox.addEventListener('click', e => { const it = e.target.closest('.pick-item'); if (it) choosePick(+it.dataset.i); });
+  pickBox.addEventListener('mousemove', e => {
+      const it = e.target.closest('.pick-item');
+      if (it && +it.dataset.i !== pickIndex) { pickIndex = +it.dataset.i; markPick(false); }
+  });
+  document.addEventListener('scroll', e => { if (pickInput && e.target !== pickBox) placePick(); }, true);
+  window.addEventListener('resize', closePick);
 
 </script>
 </body>

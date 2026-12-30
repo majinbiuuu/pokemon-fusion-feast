@@ -948,7 +948,7 @@
 
         const bgContainer = document.getElementById('saved-bg-list');
         bgContainer.innerHTML = '';
-        (c.savedWallpapers || []).forEach(url => {
+        Object.values(c.savedWallpapers || {}).filter(Boolean).forEach(url => {
             const div = document.createElement('div');
             div.className = 'saved-thumb';
             div.style.backgroundImage = `url('${url}')`;
@@ -1969,8 +1969,9 @@
         while (games.length && !games[games.length - 1].result && !games[games.length - 1].link && !games[games.length - 1].mode && !games[games.length - 1].side) games.pop();
 
         const chal = msType === 'Challenge';
-        const record = games.map(g => {
-            const e = { result: g.result === 'p1' ? 'A' : g.result === 'p2' ? 'B' : '-' };
+        const oldGames = msExisting ? matchGames(msExisting) : [];
+const record = games.map((g, i) => {
+    const e = { ...(oldGames[i] || {}), result: g.result === 'p1' ? 'A' : g.result === 'p2' ? 'B' : '-' };
             if (chal) { e.mode = g.mode; e.side = g.side; }
             return e;
         });
@@ -2485,20 +2486,49 @@
     /* =========================================================
        14. BACKGROUND UPLOAD
        ========================================================= */
-    document.getElementById('bg-upload').addEventListener('change', function(e) {
+    // Phone photos are often too big for the database and never saved, so shrink them first
+    function shrinkWallpaper(file) {
+        return new Promise((resolve, reject) => {
+            const objectUrl = URL.createObjectURL(file);
+            const img = new Image();
+            img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('not an image')); };
+            img.onload = () => {
+                let edge = 1920, quality = 0.86, out = '';
+                for (let tries = 0; tries < 8; tries++) {
+                    const scale = Math.min(1, edge / Math.max(img.naturalWidth, img.naturalHeight));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+                    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    out = canvas.toDataURL('image/jpeg', quality);
+                    if (out.length <= 900000) break;
+                    if (quality > 0.6) quality -= 0.1; else edge = Math.round(edge * 0.8);
+                }
+                URL.revokeObjectURL(objectUrl);
+                resolve(out);
+            };
+            img.src = objectUrl;
+        });
+    }
+
+    document.getElementById('bg-upload').addEventListener('change', async function(e) {
         const file = e.target.files && e.target.files[0];
+        e.target.value = '';
         if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function(evt) {
-            const url = evt.target.result;
-            db.ref('config/bgUrl').set(url);
-            db.ref('config/savedWallpapers').once('value', snap => {
-                const list = snap.val() || [];
-                if (!list.includes(url)) { list.push(url); db.ref('config/savedWallpapers').set(list); }
+        toast('Saving wallpaper...');
+        try {
+            const url = await shrinkWallpaper(file);
+            await db.ref('config/savedWallpapers').transaction(cur => {
+                const list = Object.values(cur || {}).filter(Boolean);
+                if (!list.includes(url)) list.push(url);
+                return list;
             });
-            toast('Wallpaper updated');
-        };
-        reader.readAsDataURL(file);
+            await db.ref('config/bgUrl').set(url);
+            toast('Wallpaper saved');
+        } catch (err) {
+            console.error(err);
+            toast('Wallpaper was not saved. Try another picture.');
+        }
     });
 
     /* =========================================================

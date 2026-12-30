@@ -248,114 +248,6 @@
     animation: gridAura 900ms ease-out forwards;
   }
 
-  .celebration-layer {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    overflow: hidden;
-    z-index: 3000;
-    contain: paint;
-}
-
-  .celebration-layer::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-    background:
-      radial-gradient(circle at 20% 20%, rgba(255,255,255,0.05), transparent 22%),
-      radial-gradient(circle at 80% 26%, rgba(255,255,255,0.04), transparent 24%),
-      radial-gradient(circle at 30% 78%, rgba(255,255,255,0.04), transparent 22%),
-      radial-gradient(circle at 74% 82%, rgba(255,255,255,0.05), transparent 26%);
-  }
-
-  .celebration-layer::after {
-    content: '';
-    position: absolute;
-    width: 180vw;
-    height: 180vh;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    opacity: 0;
-    pointer-events: none;
-    background:
-      linear-gradient(
-        62deg,
-        transparent 0%,
-        transparent 44%,
-        color-mix(in srgb, var(--winner-color, var(--theme-green)) 10%, transparent) 47%,
-        rgba(255,255,255,0.18) 50%,
-        color-mix(in srgb, var(--winner-color, var(--theme-green)) 10%, transparent) 53%,
-        transparent 56%,
-        transparent 100%
-      ),
-      linear-gradient(
-        -62deg,
-        transparent 0%,
-        transparent 44%,
-        color-mix(in srgb, var(--winner-color, var(--theme-green)) 10%, transparent) 47%,
-        rgba(255,255,255,0.18) 50%,
-        color-mix(in srgb, var(--winner-color, var(--theme-green)) 10%, transparent) 53%,
-        transparent 56%,
-        transparent 100%
-      );
-    mix-blend-mode: screen;
-    filter: blur(2px) saturate(1.08);
-    transform-origin: center center;
-    will-change: transform, opacity, filter;
-}
-
-  .celebration-layer.active::before {
-    animation: celebrationSparkle 1500ms ease-out forwards;
-  }
-
-  .confetti-piece {
-    position: absolute;
-    opacity: 0;
-    will-change: transform, opacity;
-    animation: confettiCascade var(--fall, 2200ms) cubic-bezier(0.12, 0.72, 0.22, 1) forwards;
-    box-shadow: 0 0 6px rgba(255,255,255,0.18);
-  }
-
-  .confetti-piece.rect {
-    width: 10px;
-    height: 18px;
-    border-radius: 3px;
-  }
-
-  .confetti-piece.slim {
-    width: 5px;
-    height: 18px;
-    border-radius: 999px;
-  }
-
-  .confetti-piece.dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-  }
-
-  @keyframes celebrationSparkle {
-    0%   { opacity: 0; }
-    18%  { opacity: 1; }
-    100% { opacity: 0; }
-  }
-
-  @keyframes confettiCascade {
-    0% {
-      transform: translate3d(0, -8vh, 0) rotate(0deg) scale(0.75);
-      opacity: 0;
-    }
-    8% {
-      opacity: 1;
-    }
-    100% {
-      transform: translate3d(var(--dx), 112vh, 0) rotate(var(--rot)) scale(1);
-      opacity: 0;
-    }
-  }
-
     @keyframes cardRollBlur {
     0%   { transform: translateY(-6px); opacity: 0.88; }
     50%  { transform: translateY(6px);  opacity: 1; }
@@ -398,20 +290,88 @@
     100% { opacity: 0; filter: blur(18px); }
   }
 
-  @keyframes confettiBurst {
-    0% {
-      transform: translate3d(0, 0, 0) rotate(0deg) scale(0.8);
-      opacity: 0;
-    }
-    10% {
-      opacity: 1;
-    }
-    100% {
-      transform: translate3d(var(--dx), var(--dy), 0) rotate(var(--rot));
-      opacity: 0;
-    }
+  /* --- CARD SEARCH (magnifier + dropdown) --- */
+  .p-card { padding-left: 44px; padding-right: 44px; }   /* keeps long text clear of the corner icons */
+
+  .search-btn {
+    position: absolute; bottom: 7px; right: 7px;
+    width: 32px; height: 32px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: transparent;
+    border: none; border-radius: 50%;
+    color: var(--text-dim);
+    opacity: 0.55;
+    cursor: pointer; z-index: 3;
+    transition: color 0.2s, opacity 0.2s, background 0.2s;
   }
-  
+  .search-btn svg { width: 19px; height: 19px; display: block; }
+  .search-btn:hover { opacity: 1; color: #fff; background: rgba(255,255,255,0.08); }
+  .search-btn:focus-visible, .lock-btn:focus-visible { outline: 2px solid var(--theme-green); opacity: 1; }
+  .search-btn.open { opacity: 1; color: #000; background: var(--theme-green); }
+
+  .card-picker {
+    position: fixed; z-index: 2000;
+    display: none;
+    border-radius: 12px;
+    background: var(--gt-solid, #0b0c0f);
+    border: 1px solid var(--theme-green);
+    box-shadow: 0 18px 44px rgba(0,0,0,0.65);
+    overflow: hidden;
+  }
+  .card-picker.open { display: block; animation: pickerOpen 0.14s ease-out; }
+  @keyframes pickerOpen { from { opacity: 0; transform: translateY(-6px); } }
+
+  .picker-input {
+    display: block; width: 100%;
+    background: rgba(0,0,0,0.45); color: #fff;
+    border: none; border-bottom: 1px solid rgba(255,255,255,0.14);
+    padding: 12px 14px;
+    font: 600 1rem 'Segoe UI', sans-serif;
+    outline: none;
+  }
+  .picker-input:focus { border-bottom-color: var(--theme-green); }
+
+  /* about five and a half rows, so the cut-off row shows there is more to scroll */
+  .picker-list { max-height: 244px; overflow-y: auto; overscroll-behavior: contain; }
+
+  .picker-item {
+    padding: 10px 14px;
+    min-height: 44px;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    color: #ccc; font-size: 0.9rem; font-weight: 600; line-height: 1.25;
+  }
+  .picker-item:last-child { border-bottom: none; }
+  .picker-item small {
+    display: block; margin-top: 2px;
+    color: var(--text-dim); font-size: 0.7rem; font-weight: 400;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .picker-item.current { box-shadow: inset 3px 0 0 var(--theme-green); color: #fff; }
+  .picker-item b { color: var(--theme-green); font-weight: 800; }
+  .picker-item.active { background: var(--theme-green); color: #000; }
+  .picker-item.active small { color: rgba(0,0,0,0.7); }
+  .picker-item.active b { color: #000; text-decoration: underline; }
+  .picker-empty { padding: 16px 14px; color: var(--text-dim); font-size: 0.85rem; }
+
+  /* --- UNDO / CLEAR --- */
+  #btn-roll-all { flex: 2; }
+  .btn-big, .qg-side-btn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn-big svg { width: 22px; height: 22px; }
+  .btn-big:disabled, .qg-side-btn:disabled { opacity: 0.35; cursor: default; pointer-events: none; }
+
+  .qg-bar-row { display: flex; gap: 10px; align-items: stretch; margin-top: 15px; }
+  .qg-bar-row .qg-unified-bar { margin-top: 0; flex: 1; width: auto; min-width: 0; }
+  .qg-side { display: flex; flex-direction: column; gap: 8px; width: 92px; }
+  .qg-side-btn {
+    flex: 1; min-height: 40px;
+    background: var(--gt-button, #222);
+    border: 1px solid #333; border-radius: 6px;
+    color: #ccc; font-size: 0.75rem; font-weight: 700;
+    cursor: pointer; transition: 0.2s;
+  }
+  .qg-side-btn svg { width: 15px; height: 15px; }
+  .qg-side-btn:hover { border-color: var(--theme-green); color: #fff; }
 
   /* --- QUICK GEN CONTROLS --- */
   .qg-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
@@ -643,234 +603,141 @@
       100% { transform: scale(1); opacity: 1; }
   }
 
-   body::before,
-body::after {
-    content: '';
-    position: fixed;
-    width: 170vw;
-    height: 170vh;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    pointer-events: none;
+  /* =====================================================================
+     WINNER CELEBRATION
+     1. charge: light flies out of every game the winner took, into WINNER
+     2. impact: the name slams into the middle with a shockwave
+     3. party:  crown, final score, confetti cannons and fireworks
+     Never blocks clicks. Clicking anywhere ends it early.
+     ===================================================================== */
+  .win-show {
+    --win: var(--theme-green);
+    position: fixed; inset: 0; z-index: 3000;
+    pointer-events: none; overflow: hidden;
+    visibility: hidden; opacity: 0;
+    transition: opacity 0.4s ease, visibility 0s 0.4s;
+  }
+  .win-show.on { visibility: visible; opacity: 1; transition: none; }
+
+  .ws-dim {
+    position: absolute; inset: 0; opacity: 0;
+    background: radial-gradient(ellipse at 50% 45%, rgba(4,5,10,0.80), rgba(4,5,10,0.95) 75%);
+    transition: opacity 0.45s ease;
+  }
+  .win-show.charge .ws-dim { opacity: 0.45; }
+  .win-show.hit .ws-dim { opacity: 1; }
+
+  .ws-rays {
+    position: absolute; left: 50%; top: 45%;
+    width: 170vmax; height: 170vmax; margin: -85vmax 0 0 -85vmax;
     opacity: 0;
-    z-index: 1200;
-    transition: opacity 0.2s ease;
-    will-change: transform, opacity, filter;
-}
+    background: repeating-conic-gradient(
+      color-mix(in srgb, var(--win) 34%, transparent) 0deg 7deg,
+      transparent 11deg 19deg,
+      color-mix(in srgb, var(--win) 34%, transparent) 23deg 24deg);
+    -webkit-mask-image: radial-gradient(circle, #000 0, rgba(0,0,0,0.5) 22%, transparent 52%);
+            mask-image: radial-gradient(circle, #000 0, rgba(0,0,0,0.5) 22%, transparent 52%);
+  }
+  .win-show.hit .ws-rays { animation: wsRaysIn 0.6s 0.05s ease-out forwards, wsRaysTurn 34s linear infinite; }
+  @keyframes wsRaysIn { to { opacity: 0.85; } }
+  @keyframes wsRaysTurn { to { transform: rotate(360deg); } }
 
+  .ws-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-  /* sharper neon beams / ambient streaks */
-  body::before {
-      background:
-        linear-gradient(64deg,
-          transparent 0%,
-          transparent 38%,
-          color-mix(in srgb, var(--winner-color, var(--theme-green)) 22%, transparent) 46%,
-          color-mix(in srgb, #ffffff 16%, transparent) 49%,
-          color-mix(in srgb, var(--winner-color, var(--theme-green)) 18%, transparent) 52%,
-          transparent 60%,
-          transparent 100%),
-        linear-gradient(-64deg,
-          transparent 0%,
-          transparent 38%,
-          color-mix(in srgb, var(--winner-color, var(--theme-green)) 18%, transparent) 46%,
-          color-mix(in srgb, #ffffff 12%, transparent) 49%,
-          color-mix(in srgb, var(--winner-color, var(--theme-green)) 16%, transparent) 52%,
-          transparent 60%,
-          transparent 100%),
-        radial-gradient(circle at 16% 88%, color-mix(in srgb, var(--winner-color, var(--theme-green)) 28%, transparent), transparent 22%),
-        radial-gradient(circle at 84% 88%, color-mix(in srgb, var(--winner-color, var(--theme-green)) 28%, transparent), transparent 22%);
-      filter: saturate(1.18);
-      transform: scale(1);
+  .ws-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+  .win-show.hit .ws-flash { animation: wsFlash 0.4s ease-out; }
+  @keyframes wsFlash { 0% { opacity: 0.75; } 100% { opacity: 0; } }
+
+  .ws-ring {
+    position: absolute; left: 50%; top: 45%;
+    width: 60vmax; height: 60vmax; margin: -30vmax 0 0 -30vmax;
+    border-radius: 50%; border: 10px solid var(--win);
+    opacity: 0;
+  }
+  .ws-ring.two { border-color: #fff; border-width: 4px; }
+  .win-show.hit .ws-ring { animation: wsRing 0.85s cubic-bezier(0.1, 0.7, 0.3, 1); }
+  .win-show.hit .ws-ring.two { animation-delay: 0.1s; animation-duration: 1.05s; }
+  @keyframes wsRing {
+    0%   { opacity: 1; transform: scale(0.05); }
+    100% { opacity: 0; transform: scale(2.1); }
   }
 
-  /* moving corner spotlights and neon sweeps */
-  body::after {
-    background:
-      conic-gradient(
-        from 214deg at 0% 100%,
-        transparent 0deg 18deg,
-        color-mix(in srgb, var(--winner-color, var(--theme-green)) 20%, transparent) 20deg,
-        rgba(255,255,255,0.10) 24deg,
-        color-mix(in srgb, var(--winner-color, var(--theme-green)) 18%, transparent) 28deg,
-        transparent 34deg 360deg
-      ),
-      conic-gradient(
-        from -34deg at 100% 100%,
-        transparent 0deg 18deg,
-        color-mix(in srgb, var(--winner-color, var(--theme-green)) 20%, transparent) 20deg,
-        rgba(255,255,255,0.10) 24deg,
-        color-mix(in srgb, var(--winner-color, var(--theme-green)) 18%, transparent) 28deg,
-        transparent 34deg 360deg
-      ),
-      radial-gradient(circle at 0% 100%,
-        color-mix(in srgb, var(--winner-color, var(--theme-green)) 22%, transparent),
-        transparent 22%
-      ),
-      radial-gradient(circle at 100% 100%,
-        color-mix(in srgb, var(--winner-color, var(--theme-green)) 22%, transparent),
-        transparent 22%
-      );
-    filter: saturate(1.2);
-    transform-origin: center bottom;
-}
-
-   body.winner-celebrating::before {
-      opacity: 0.88;
-      animation: neonSweepLayer 1800ms ease-in-out infinite alternate;
+  .ws-center {
+    position: absolute; left: 0; right: 0; top: 45%;
+    transform: translateY(-50%);
+    text-align: center;
+  }
+  .win-show.hit .ws-center { animation: wsShake 0.42s linear; }
+  @keyframes wsShake {
+    0%, 100% { transform: translateY(-50%); }
+    15% { transform: translate(-12px, calc(-50% + 9px)) rotate(-0.8deg); }
+    32% { transform: translate(10px, calc(-50% - 8px)) rotate(0.7deg); }
+    50% { transform: translate(-7px, calc(-50% + 5px)); }
+    70% { transform: translate(5px, calc(-50% - 3px)); }
   }
 
-  body.winner-celebrating .celebration-layer::after {
-    opacity: 0.95;
-    animation: crossSweep 2200ms ease-in-out infinite alternate;
-}
-
-  body.winner-celebrating::after {
-    opacity: 0.98;
-    animation: cornerSpotlightsSweep 2600ms ease-in-out infinite alternate;
-}
-
-  body.winner-celebrating .glass-box,
-  body.winner-celebrating .g-dot,
-  body.winner-celebrating .save-btn,
-  body.winner-celebrating .qg-unified-bar,
-  body.winner-celebrating .machine-display,
-  body.winner-celebrating .token-center,
-  body.winner-celebrating .p-card,
-  body.winner-celebrating .rec-toggle,
-  body.winner-celebrating .token-ctrls,
-  body.winner-celebrating .winner-popup {
-      border-color: color-mix(in srgb, var(--winner-color, var(--theme-green)) 72%, #ffffff 8%);
-      box-shadow:
-          0 0 0 1px rgba(255,255,255,0.04) inset,
-          0 0 6px color-mix(in srgb, var(--winner-color, var(--theme-green)) 45%, transparent),
-          0 0 14px color-mix(in srgb, var(--winner-color, var(--theme-green)) 22%, transparent);
+  .ws-crown { width: 104px; height: 78px; margin: 0 auto -4px; opacity: 0; }
+  .ws-crown svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 16px rgba(255,200,60,0.65)); }
+  .win-show.hit .ws-crown { animation: wsCrown 0.75s 0.42s cubic-bezier(0.3, 0, 0.6, 1) forwards; }
+  @keyframes wsCrown {
+    0%   { opacity: 0; transform: translateY(-46vh) rotate(-28deg); }
+    20%  { opacity: 1; }
+    55%  { opacity: 1; transform: translateY(0) rotate(5deg) scale(1.12, 0.84); }
+    74%  { opacity: 1; transform: translateY(-24px) rotate(-3deg) scale(0.97, 1.05); }
+    100% { opacity: 1; transform: none; }
   }
 
-  @keyframes cornerSpotlightsSweep {
-    0% {
-        transform: translate(-50%, -50%) perspective(1400px) rotateX(0deg) rotateZ(-3deg) scale(1.03);
-        filter: brightness(0.96) saturate(1.05);
-    }
-    20% {
-        transform: translate(-50%, -50%) perspective(1400px) rotateX(1deg) rotateZ(-1deg) scale(1.04);
-        filter: brightness(1.01) saturate(1.08);
-    }
-    40% {
-        transform: translate(-50%, -50%) perspective(1400px) rotateX(-1deg) rotateZ(2deg) scale(1.05);
-        filter: brightness(1.08) saturate(1.14);
-    }
-    60% {
-        transform: translate(-50%, -50%) perspective(1400px) rotateX(1deg) rotateZ(0deg) scale(1.06);
-        filter: brightness(1.12) saturate(1.18);
-    }
-    80% {
-        transform: translate(-50%, -50%) perspective(1400px) rotateX(-1deg) rotateZ(3deg) scale(1.05);
-        filter: brightness(1.08) saturate(1.12);
-    }
-    100% {
-        transform: translate(-50%, -50%) perspective(1400px) rotateX(0deg) rotateZ(-2deg) scale(1.04);
-        filter: brightness(1.03) saturate(1.08);
-    }
-}
-
-  @keyframes cornerSpotlightsSweep {
-    0% {
-        transform: perspective(1400px) rotateX(0deg) rotateZ(-3deg) scale(1.03);
-        filter: brightness(0.96) saturate(1.05);
-    }
-    20% {
-        transform: perspective(1400px) rotateX(1deg) rotateZ(-1deg) scale(1.04);
-        filter: brightness(1.01) saturate(1.08);
-    }
-    40% {
-        transform: perspective(1400px) rotateX(-1deg) rotateZ(2deg) scale(1.05);
-        filter: brightness(1.08) saturate(1.14);
-    }
-    60% {
-        transform: perspective(1400px) rotateX(1deg) rotateZ(0deg) scale(1.06);
-        filter: brightness(1.12) saturate(1.18);
-    }
-    80% {
-        transform: perspective(1400px) rotateX(-1deg) rotateZ(3deg) scale(1.05);
-        filter: brightness(1.08) saturate(1.12);
-    }
-    100% {
-        transform: perspective(1400px) rotateX(0deg) rotateZ(-2deg) scale(1.04);
-        filter: brightness(1.03) saturate(1.08);
-    }
-}
-
-
-  @keyframes crossSweep {
-    0% {
-        transform: translate(-50%, -50%) rotate(-4deg) scale(1.04);
-        filter: blur(2px) brightness(0.92) saturate(1.02);
-    }
-    25% {
-        transform: translate(-50%, -50%) rotate(-1deg) scale(1.05);
-        filter: blur(2px) brightness(1) saturate(1.08);
-    }
-    50% {
-        transform: translate(-50%, -50%) rotate(2deg) scale(1.06);
-        filter: blur(2px) brightness(1.08) saturate(1.12);
-    }
-    75% {
-        transform: translate(-50%, -50%) rotate(1deg) scale(1.05);
-        filter: blur(2px) brightness(1.02) saturate(1.08);
-    }
-    100% {
-        transform: translate(-50%, -50%) rotate(-3deg) scale(1.04);
-        filter: blur(2px) brightness(0.96) saturate(1.04);
-    }
-}
-
- 
-
-  .winner-popup {
-      position: fixed;
-      top: 28px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-12px) scale(0.96);
-      min-width: 220px;
-      max-width: calc(100vw - 40px);
-      padding: 14px 18px;
-      border-radius: 14px;
-      border: 1px solid var(--winner-color, var(--theme-green));
-      background: rgba(8, 8, 8, 0.94);
-      color: #fff;
-      text-align: center;
-      box-shadow:
-          0 0 16px var(--winner-color, var(--theme-green)),
-          0 0 34px var(--winner-color, var(--theme-green));
-      z-index: 9999;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.22s ease, transform 0.22s ease;
+  .ws-name {
+    font-weight: 900; line-height: 1; white-space: nowrap; color: #fff;
+    text-shadow: 0 0 18px var(--win), 0 0 52px var(--win), 0 6px 0 color-mix(in srgb, var(--win) 65%, #000);
+  }
+  .ws-name span { display: inline-block; white-space: pre; opacity: 0; }
+  .win-show.hit .ws-name span {
+    animation: wsSlam 0.34s cubic-bezier(0.2, 0.9, 0.25, 1.15) forwards,
+               wsWave 1.5s ease-in-out infinite;
+    animation-delay: calc(var(--i) * 45ms), calc(1000ms + var(--i) * 90ms);
+  }
+  @keyframes wsSlam {
+    0%   { opacity: 0; transform: scale(3.4) rotate(-7deg); }
+    55%  { opacity: 1; }
+    100% { opacity: 1; transform: none; }
+  }
+  @keyframes wsWave {
+    0%, 40%, 100% { transform: none; }
+    18% { transform: translateY(-0.09em) scale(1.04); }
   }
 
-  .winner-popup.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0) scale(1);
+  .ws-wins {
+    margin-top: 14px; font-size: 1.5rem; font-weight: 800; color: var(--win);
+    opacity: 0;
   }
-
-  .winner-popup-title {
-      font-size: 0.72rem;
-      font-weight: 900;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      color: #9b9b9b;
-      margin-bottom: 6px;
+  .ws-score {
+    margin-top: 16px; display: flex; justify-content: center; align-items: center; gap: 18px;
+    font-size: 1.15rem; font-weight: 800; color: #cfd2da;
+    opacity: 0;
   }
+  .ws-score strong { font-size: 2.6rem; font-weight: 900; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
+  .ws-score .p1 { color: var(--p1-color); }
+  .ws-score .p2 { color: var(--p2-color); }
+  .win-show.hit .ws-wins  { animation: wsRise 0.4s 0.55s ease-out forwards; }
+  .win-show.hit .ws-score { animation: wsRise 0.4s 0.75s ease-out forwards; }
+  @keyframes wsRise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 
-  .winner-popup-name {
-      font-size: 1.15rem;
-      font-weight: 900;
-      letter-spacing: 1px;
-      color: var(--winner-color, var(--theme-green));
-      text-shadow: 0 0 10px var(--winner-color, var(--theme-green));
-      word-break: break-word;
+  /* winner box and page while the show starts */
+  #win-res.win-charging { animation: winCharge 0.62s ease-in forwards; z-index: 1; }
+  @keyframes winCharge {
+    0%   { transform: scale(1); }
+    70%  { transform: scale(0.92); filter: brightness(1.5); box-shadow: 0 0 26px currentColor; }
+    100% { transform: scale(1.16); filter: brightness(2.6); box-shadow: 0 0 60px currentColor; }
+  }
+  .save-btn.saved, .save-btn.saved:hover { background: var(--theme-green); color: #000; border-color: var(--theme-green); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .win-show.hit .ws-flash, .win-show.hit .ws-ring { animation: none; }
+    .win-show.hit .ws-center { animation: none; }
+    .win-show.hit .ws-rays { animation: wsRaysIn 0.6s forwards; }
+    .win-show.hit .ws-name span, .win-show.hit .ws-crown { animation: wsRise 0.3s ease-out forwards; }
+    #win-res.win-charging { animation: none; }
   }
 
   /* --- RECORD SECTION --- */
@@ -1045,9 +912,9 @@ body::after {
 <link rel="stylesheet" href="glass-theme.css"> <!-- glass theme (remove this line to undo) -->
 </head>
 <body>
-    <div id="celebration-layer" class="celebration-layer"></div>
   <div class="play-header">
     <button class="btn-big btn-accent anim-click" id="btn-roll-all" onclick="safeCall('rollAll')">PLAY</button>
+    <button class="btn-big anim-click" id="btn-undo" onclick="safeCall('undoPlay')" title="Nothing to undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4L3 9l5 5"/><path d="M3 9h11a6 6 0 0 1 0 12h-4"/></svg>UNDO</button>
     <button class="btn-big anim-click" id="btn-clear" onclick="safeCall('clearBoard')">CLEAR</button>
   </div>
 
@@ -1059,6 +926,7 @@ body::after {
 
     <div class="qg-controls" id="qg-controls"></div>
 
+    <div class="qg-bar-row">
     <div class="qg-unified-bar">
         <div class="qg-name-label left-side" style="color:var(--p1-color);" id="lbl-qg-a" onclick="safeCall('rerollSide', 'a')" title="Click to Reroll P1">P1</div>
 
@@ -1071,6 +939,11 @@ body::after {
         </div>
 
         <div class="qg-name-label right-side" style="color:var(--p2-color);" id="lbl-qg-b" onclick="safeCall('rerollSide', 'b')" title="Click to Reroll P2">P2</div>
+    </div>
+    <div class="qg-side">
+        <button class="qg-side-btn anim-click" id="btn-qg-undo" onclick="safeCall('undoQuickGen')" title="Nothing to undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4L3 9l5 5"/><path d="M3 9h11a6 6 0 0 1 0 12h-4"/></svg>Undo</button>
+        <button class="qg-side-btn anim-click" id="btn-qg-clear" onclick="safeCall('clearQuickGen')" title="Clear Quick Gen only">Clear</button>
+    </div>
     </div>
   </div>
 
@@ -1148,9 +1021,32 @@ body::after {
       </div>
   </div>
 
-  <div class="winner-popup" id="winner-popup">
-      <div class="winner-popup-title">Winner</div>
-      <div class="winner-popup-name" id="winner-popup-name">-</div>
+  <!-- search dropdown, shared by every play card -->
+  <div class="card-picker" id="card-picker">
+      <input type="text" class="picker-input" id="card-picker-input" autocomplete="off" spellcheck="false">
+      <div class="picker-list" id="card-picker-list" role="listbox"></div>
+  </div>
+
+  <!-- winner celebration -->
+  <div class="win-show" id="win-show" aria-live="polite">
+      <div class="ws-dim"></div>
+      <div class="ws-rays"></div>
+      <div class="ws-ring"></div>
+      <div class="ws-ring two"></div>
+      <canvas class="ws-canvas" id="ws-canvas"></canvas>
+      <div class="ws-center">
+          <div class="ws-crown"><svg viewBox="0 0 104 78" aria-hidden="true">
+              <path d="M10 66L4 20l24 18L52 6l24 32 24-18-6 46z" fill="#ffc933" stroke="#8a5a00" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M52 6l24 32 24-18-6 46H52z" fill="#f0a412" opacity=".55"/>
+              <rect x="9" y="60" width="86" height="13" rx="4" fill="#ffdf7a" stroke="#8a5a00" stroke-width="3"/>
+              <circle cx="4" cy="19" r="4" fill="#fff3c4"/><circle cx="52" cy="6" r="5" fill="#fff3c4"/><circle cx="100" cy="19" r="4" fill="#fff3c4"/>
+              <path d="M52 40l8 9-8 9-8-9z" fill="var(--win)" stroke="#fff" stroke-width="1.5"/>
+          </svg></div>
+          <div class="ws-name" id="ws-name"></div>
+          <div class="ws-wins" id="ws-wins"></div>
+          <div class="ws-score" id="ws-score"></div>
+      </div>
+      <div class="ws-flash"></div>
   </div>
 
   <script>
@@ -1237,19 +1133,62 @@ body::after {
 
 
     
-    /* --- UI SOUND FX (ANIMATION-SYNCED) --- */
+    /* =====================================================================
+       SOUND FX
+       Everything is generated in the browser, no audio files.
+       All sounds share one mixer: dry + room reverb -> limiter -> speakers,
+       so overlapping sounds blend together instead of crackling.
+       SFX_VOLUME: 0 = silent, 1 = normal, up to about 1.5 for louder.
+       ===================================================================== */
+const SFX_VOLUME = 1;
+
 let sfxCtx = null;
-
-let lastWinnerSound = '-';
-let winnerSfxReady = false;
-
+let sfxBus = null;
 let lastCoinSfxStamp = 0;
 let genSfxReady = false;
-const SFX_MASTER = 7;
 
 function getSfxCtx() {
     if (!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
     return sfxCtx;
+}
+
+function getSfxBus() {
+    const ctx = getSfxCtx();
+    if (sfxBus && sfxBus.ctx === ctx) return sfxBus;
+
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -12;
+    limiter.knee.value = 10;
+    limiter.ratio.value = 8;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.16;
+
+    const master = ctx.createGain();
+    master.gain.value = SFX_VOLUME * 0.42;
+    limiter.connect(master);
+    master.connect(ctx.destination);
+
+    /* small bright room */
+    const len = Math.floor(ctx.sampleRate * 1.3);
+    const impulse = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+        const d = impulse.getChannelData(c);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.4);
+    }
+    const reverb = ctx.createConvolver();
+    reverb.buffer = impulse;
+    const wetCut = ctx.createBiquadFilter();
+    wetCut.type = 'highpass';
+    wetCut.frequency.value = 320;
+    wetCut.connect(reverb);
+    reverb.connect(limiter);
+
+    const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const n = noise.getChannelData(0);
+    for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
+
+    sfxBus = { ctx, dry: limiter, wet: wetCut, noise };
+    return sfxBus;
 }
 
 function unlockSfx() {
@@ -1259,217 +1198,261 @@ function unlockSfx() {
 document.addEventListener('pointerdown', unlockSfx, { passive: true });
 document.addEventListener('keydown', unlockSfx);
 
-function createNoiseBuffer(duration = 0.15) {
+/* Runs play(startTime) once audio is allowed. If the browser takes too long to wake
+   the audio up, the sound is skipped, so old sounds never pile up and play at once. */
+function withSfx(play) {
     const ctx = getSfxCtx();
-    const buffer = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * duration)), ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) {
-        data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
-    }
-    return buffer;
+    const go = () => play(ctx.currentTime + 0.01);
+    if (ctx.state === 'running') return go();
+    const asked = performance.now();
+    Promise.resolve(ctx.resume()).then(() => {
+        if (ctx.state === 'running' && performance.now() - asked < 300) go();
+    }).catch(() => {});
 }
 
-function playTone({ freq = 440, type = 'sine', when = 0, dur = 0.08, gain = 0.04, slideTo = null }) {
-    const ctx = getSfxCtx();
+function sfxOut(amp, pan, wet) {
+    const bus = getSfxBus();
+    let node = amp;
+    if (pan && bus.ctx.createStereoPanner) {
+        node = bus.ctx.createStereoPanner();
+        node.pan.value = Math.max(-1, Math.min(1, pan));
+        amp.connect(node);
+    }
+    node.connect(bus.dry);
+    if (wet) {
+        const send = bus.ctx.createGain();
+        send.gain.value = wet;
+        node.connect(send);
+        send.connect(bus.wet);
+    }
+}
+
+/* one oscillator with a fast attack and a natural fade */
+function sfxTone({ freq, when, dur = 0.1, gain = 0.1, type = 'sine', slideTo = null, attack = 0.004, hold = 0, detune = 0, cutoff = 0, cutoffTo = 0, pan = 0, wet = 0 }) {
+    const { ctx } = getSfxBus();
     const osc = ctx.createOscillator();
     const amp = ctx.createGain();
+    const end = when + hold + dur;
 
     osc.type = type;
+    osc.detune.value = detune;
     osc.frequency.setValueAtTime(freq, when);
-    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, when + dur);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, end);
 
-    const outGain = Math.max(0.0001, gain * SFX_MASTER);
+    amp.gain.setValueAtTime(0.0001, when);
+    amp.gain.exponentialRampToValueAtTime(gain, when + attack);
+    if (hold) amp.gain.setValueAtTime(gain, when + attack + hold);
+    amp.gain.exponentialRampToValueAtTime(0.0001, end + attack);
 
-amp.gain.setValueAtTime(0.0001, when);
-amp.gain.exponentialRampToValueAtTime(outGain, when + 0.01);
-amp.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-
-    osc.connect(amp);
-    amp.connect(ctx.destination);
-
+    if (cutoff) {
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(cutoff, when);
+        if (cutoffTo) lp.frequency.exponentialRampToValueAtTime(cutoffTo, when + Math.min(0.12, dur));
+        osc.connect(lp);
+        lp.connect(amp);
+    } else {
+        osc.connect(amp);
+    }
+    sfxOut(amp, pan, wet);
     osc.start(when);
-    osc.stop(when + dur + 0.02);
+    osc.stop(end + attack + 0.02);
 }
 
-const _noiseCache = {};
-function getCachedNoise(dur) {
-    const k = dur.toFixed(3);
-    return _noiseCache[k] || (_noiseCache[k] = createNoiseBuffer(dur));
-}
-
-function playNoiseBurst({ when = 0, dur = 0.08, gain = 0.015, highpass = 900 }) {
-    const ctx = getSfxCtx();
+/* filtered noise: clicks, whooshes, crackles */
+function sfxNoise({ when, dur = 0.05, gain = 0.1, filter = 'bandpass', freq = 1500, freqTo = null, q = 1, attack = 0.001, pan = 0, wet = 0 }) {
+    const { ctx, noise } = getSfxBus();
     const src = ctx.createBufferSource();
-    const filter = ctx.createBiquadFilter();
+    const f = ctx.createBiquadFilter();
     const amp = ctx.createGain();
 
-    src.buffer = getCachedNoise(dur);
-    filter.type = 'highpass';
-    filter.frequency.value = highpass;
+    src.buffer = noise;
+    f.type = filter;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(freq, when);
+    if (freqTo) f.frequency.exponentialRampToValueAtTime(freqTo, when + dur);
 
-    const outGain = Math.max(0.0001, gain * SFX_MASTER);
+    amp.gain.setValueAtTime(0.0001, when);
+    amp.gain.exponentialRampToValueAtTime(gain, when + attack);
+    amp.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(dur, attack + 0.005));
 
-    amp.gain.setValueAtTime(outGain, when);
-    amp.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-
-    src.connect(filter);
-    filter.connect(amp);
-    amp.connect(ctx.destination);
-
-    src.start(when);
-    src.stop(when + dur + 0.01);
+    src.connect(f);
+    f.connect(amp);
+    sfxOut(amp, pan, wet);
+    src.start(when, Math.random() * 0.8, dur + 0.05);
 }
 
+/* glassy bell: the higher partials die away first, like a real one */
+function sfxBell(freq, when, gain = 0.14, dur = 0.7, pan = 0) {
+    sfxTone({ freq,              when, dur,              gain,              pan, wet: 0.35 });
+    sfxTone({ freq: freq * 2,    when, dur: dur * 0.6,   gain: gain * 0.35, pan, wet: 0.35 });
+    sfxTone({ freq: freq * 3.01, when, dur: dur * 0.3,   gain: gain * 0.18, pan });
+    sfxTone({ freq: freq * 5.4,  when, dur: dur * 0.08,  gain: gain * 0.12, pan });
+}
 
+/* wooden mallet: short, warm, good for button feedback */
+function sfxMallet(freq, when, gain = 0.2, pan = 0) {
+    sfxTone({ freq,           when, dur: 0.16, gain,             pan, wet: 0.14 });
+    sfxTone({ freq: freq * 4, when, dur: 0.04, gain: gain * 0.3, pan });
+    sfxNoise({ when, dur: 0.012, gain: gain * 0.35, freq: 2600, pan });
+}
 
-function playCoinPing(when, pitch = 1500) {
-    playTone({
-        freq: pitch,
-        type: 'triangle',
-        when,
-        dur: 0.026,
-        gain: 0.020,
-        slideTo: pitch * 1.08
-    });
-
-    playTone({
-        freq: pitch * 1.82,
-        type: 'sine',
-        when: when + 0.004,
-        dur: 0.034,
-        gain: 0.010,
-        slideTo: pitch * 1.55
-    });
-
-    playNoiseBurst({
-        when: when + 0.002,
-        dur: 0.010,
-        gain: 0.002,
-        highpass: 2200
+/* brass stab for the win fanfare */
+function sfxBrass(freqs, when, hold, gain = 0.055) {
+    freqs.forEach((freq, i) => {
+        const pan = freqs.length > 1 ? -0.4 + 0.8 * i / (freqs.length - 1) : 0;
+        [-7, 7].forEach(detune => sfxTone({
+            freq, when, type: 'sawtooth', detune, gain, pan,
+            attack: 0.018, hold, dur: 0.2, cutoff: 650, cutoffTo: 3200, wet: 0.3
+        }));
     });
 }
 
-function playCoinLand(when) {
-    playTone({
-        freq: 1320,
-        type: 'triangle',
-        when,
-        dur: 0.05,
-        gain: 0.024,
-        slideTo: 1540
-    });
+/* ---------- dice rolls ---------- */
+function sfxDiceClack(when, progress, light) {
+    const pan = (Math.random() - 0.5) * 0.7;
+    const level = (light ? 0.6 : 1) * (0.55 + progress * 0.45) * (0.85 + Math.random() * 0.3);
+    const body = (light ? 620 : 430) + Math.random() * 130 + progress * 190;
 
-    playTone({
-        freq: 2100,
-        type: 'sine',
-        when: when + 0.008,
-        dur: 0.07,
-        gain: 0.012,
-        slideTo: 1760
-    });
+    sfxNoise({ when, dur: 0.022, gain: 0.3 * level, freq: 2300 + Math.random() * 1300, q: 1.4, pan, wet: 0.08 });
+    sfxTone({ freq: body, when, dur: 0.045, gain: 0.17 * level, type: 'triangle', slideTo: body * 0.72, pan });
+}
 
-    playNoiseBurst({
-        when: when + 0.004,
-        dur: 0.016,
-        gain: 0.003,
-        highpass: 2600
+function sfxRollLanding(when, light) {
+    const root = light ? 783.99 : 523.25;
+    if (!light) sfxTone({ freq: 170, when, dur: 0.2, gain: 0.34, slideTo: 62 });
+    sfxNoise({ when, dur: 0.03, gain: 0.2, freq: 1800, wet: 0.1 });
+    [1, 1.25, 1.5, 2].forEach((ratio, i) => {
+        sfxBell(root * ratio, when + i * 0.05, light ? 0.085 : 0.12, light ? 0.4 : 0.85, -0.3 + i * 0.2);
     });
 }
 
-function playCoinFlipFx({ delayMs = 0, durationMs = COIN_SIDE_DURATION } = {}) {
-    const ctx = getSfxCtx();
-    const startAt = ctx.currentTime + (delayMs / 1000);
-    const totalSec = Math.max(0.18, durationMs / 1000);
-
-    const tickCount = Math.max(6, Math.round(durationMs / 90));
-
-    for (let i = 0; i < tickCount; i++) {
-        const p = tickCount === 1 ? 1 : (i / (tickCount - 1));
-        const t = totalSec * 0.78 * Math.pow(p, 1.12);
-        playCoinPing(startAt + t, 1380 + Math.random() * 180);
+/* Same timing rule the cards use to swap names, so every clack lands on a new name */
+function getRollTickTimes(durationMs, flavor) {
+    const times = [];
+    if (flavor === 'quickgen') {
+        for (let t = 0; t < durationMs - 30; t += 38 + 34 * (t / durationMs)) times.push(t);
+        return times;
     }
-
-    playCoinLand(startAt + totalSec);
+    const frame = 1000 / 60;
+    let next = 0;
+    for (let t = 0; t < durationMs - 30; t += frame) {
+        if (t < next) continue;
+        times.push(t);
+        next = t + 45 + Math.pow(t / durationMs, 3) * 320;
+    }
+    return times;
 }
 
-function playSaveCelebration() {
-    const ctx = getSfxCtx();
-    const t = ctx.currentTime + 0.01;
-
-    playTone({ freq: 523.25, type: 'triangle', when: t,         dur: 0.09, gain: 0.03 });
-    playTone({ freq: 659.25, type: 'triangle', when: t + 0.10,  dur: 0.09, gain: 0.03 });
-    playTone({ freq: 783.99, type: 'triangle', when: t + 0.20,  dur: 0.10, gain: 0.032 });
-    playTone({ freq: 1046.5, type: 'triangle', when: t + 0.31,  dur: 0.18, gain: 0.032 });
-    playNoiseBurst({ when: t + 0.12, dur: 0.11, gain: 0.008, highpass: 1300 });
-}
-
-function playWinFanfare() {
-    const ctx = getSfxCtx();
-    const t = ctx.currentTime + 0.01;
-
-    playTone({ freq: 523.25, type: 'triangle', when: t,        dur: 0.09, gain: 0.028 });
-    playTone({ freq: 659.25, type: 'triangle', when: t + 0.09, dur: 0.09, gain: 0.03 });
-    playTone({ freq: 783.99, type: 'triangle', when: t + 0.18, dur: 0.14, gain: 0.032 });
-    playNoiseBurst({ when: t + 0.04, dur: 0.12, gain: 0.009, highpass: 1200 });
-}
-
-function playClearSfx() {
-    const ctx = getSfxCtx();
-    const t = ctx.currentTime + 0.01;
-
-    playNoiseBurst({
-        when: t,
-        dur: 0.028,
-        gain: 0.003,
-        highpass: 1400
-    });
-
-    playTone({
-        freq: 520,
-        type: 'triangle',
-        when: t,
-        dur: 0.055,
-        gain: 0.018,
-        slideTo: 340
-    });
-
-    playTone({
-        freq: 330,
-        type: 'triangle',
-        when: t + 0.05,
-        dur: 0.07,
-        gain: 0.014,
-        slideTo: 220
+function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}) {
+    withSfx(t => {
+        const startAt = t + delayMs / 1000;
+        const light = flavor === 'quickgen';
+        getRollTickTimes(durationMs, flavor).forEach(ms => sfxDiceClack(startAt + ms / 1000, ms / durationMs, light));
+        sfxRollLanding(startAt + durationMs / 1000, light);
     });
 }
 
-function playRecordPickSfx() {
-    const ctx = getSfxCtx();
-    const t = ctx.currentTime + 0.01;
+/* ---------- coin ---------- */
+function playCoinFlipFx({ delayMs = 0, durationMs = COIN_SIDE_DURATION } = {}) {
+    withSfx(t => {
+        const startAt = t + delayMs / 1000;
+        const total = Math.max(0.18, durationMs / 1000);
 
-    playNoiseBurst({
-        when: t,
-        dur: 0.010,
-        gain: 0.0022,
-        highpass: 2000
+        /* thumb flick, then a ring that wobbles as the coin spins */
+        sfxNoise({ when: startAt, dur: 0.02, gain: 0.25, freq: 3200 });
+        sfxBell(2093, startAt, 0.1, total * 0.9);
+        const spins = Math.max(5, Math.round(durationMs / 75));
+        for (let i = 1; i < spins; i++) {
+            const at = startAt + total * 0.92 * i / spins;
+            sfxTone({ freq: 2637 + (i % 2) * 330, when: at, dur: 0.05, gain: 0.05, pan: i % 2 ? 0.35 : -0.35, wet: 0.2 });
+        }
+
+        /* lands, bounces twice */
+        [[0, 1], [0.085, 0.5], [0.14, 0.28]].forEach(([d, g]) => {
+            sfxNoise({ when: startAt + total + d, dur: 0.018, gain: 0.22 * g, freq: 4200, q: 2 });
+            sfxBell(1568, startAt + total + d, 0.13 * g, 0.4);
+        });
+    });
+}
+
+/* ---------- one-shot sounds, shared with every player ---------- */
+const PLAY_SFX = {
+    clear(t) {
+        sfxNoise({ when: t, dur: 0.3, gain: 0.3, freq: 3800, freqTo: 320, q: 0.9, attack: 0.05, wet: 0.2 });
+        sfxTone({ freq: 392, when: t, dur: 0.24, gain: 0.12, type: 'triangle', slideTo: 131 });
+        sfxTone({ freq: 110, when: t + 0.2, dur: 0.12, gain: 0.26, slideTo: 58 });
+    },
+    undo(t) {
+        /* the clear whoosh in reverse */
+        sfxNoise({ when: t, dur: 0.22, gain: 0.22, freq: 420, freqTo: 3400, q: 0.9, attack: 0.14 });
+        sfxMallet(587.33, t + 0.07, 0.15, 0.2);
+        sfxMallet(440, t + 0.15, 0.17, -0.2);
+    },
+    card_pick(t) {
+        sfxMallet(659.25, t, 0.18);
+        sfxBell(987.77, t + 0.07, 0.11, 0.45);
+    },
+    lock(t) {
+        sfxNoise({ when: t, dur: 0.02, gain: 0.32, freq: 1900, q: 2 });
+        sfxNoise({ when: t + 0.06, dur: 0.025, gain: 0.4, freq: 1200, q: 2 });
+        sfxTone({ freq: 210, when: t + 0.06, dur: 0.08, gain: 0.2, slideTo: 130 });
+    },
+    unlock(t) {
+        sfxNoise({ when: t, dur: 0.02, gain: 0.3, freq: 1300, q: 2 });
+        sfxNoise({ when: t + 0.05, dur: 0.02, gain: 0.28, freq: 2600, q: 2 });
+        sfxTone({ freq: 330, when: t + 0.05, dur: 0.08, gain: 0.12, slideTo: 520 });
+    },
+    /* each player has their own note, so you can hear who got the game */
+    record_a(t) { sfxMallet(523.25, t, 0.2, -0.35); sfxMallet(783.99, t + 0.07, 0.17, -0.35); },
+    record_b(t) { sfxMallet(440, t, 0.2, 0.35);     sfxMallet(659.25, t + 0.07, 0.17, 0.35); },
+    record_off(t) { sfxTone({ freq: 330, when: t, dur: 0.1, gain: 0.16, type: 'triangle', slideTo: 190 }); },
+    save(t) {
+        sfxMallet(392, t, 0.16);
+        sfxNoise({ when: t, dur: 0.03, gain: 0.18, freq: 1500 });
+    },
+    win(t) { playWinSound(t); }
+};
+
+/* Follows the picture exactly: WIN_HIT_MS and WIN_FIREWORKS are used by both */
+function playWinSound(t) {
+    const hit = t + WIN_HIT_MS / 1000;
+
+    /* charge up */
+    sfxNoise({ when: t, dur: hit - t, gain: 0.3, freq: 280, freqTo: 5200, q: 1.2, attack: (hit - t) * 0.92, wet: 0.2 });
+    sfxTone({ freq: 130, when: t, dur: hit - t, gain: 0.1, type: 'sawtooth', slideTo: 780, attack: (hit - t) * 0.8, cutoff: 1600 });
+    [0, 0.12, 0.24].forEach((d, i) => sfxBell(659.25 * Math.pow(1.26, i), t + 0.1 + d, 0.08, 0.25));
+
+    /* impact */
+    sfxTone({ freq: 165, when: hit, dur: 0.75, gain: 0.75, slideTo: 34 });
+    sfxNoise({ when: hit, dur: 0.5, gain: 0.5, filter: 'lowpass', freq: 5200, freqTo: 180, wet: 0.5 });
+    sfxNoise({ when: hit, dur: 1.4, gain: 0.1, filter: 'highpass', freq: 5600, wet: 0.4 });
+
+    /* fanfare: C, F, G, then a big held C */
+    const C = 261.63;
+    const chord = (...semis) => semis.map(s => C * Math.pow(2, s / 12));
+    sfxBrass(chord(0, 7, 12, 16), hit + 0.04, 0.12);
+    sfxBrass(chord(5, 12, 17, 21), hit + 0.34, 0.12);
+    sfxBrass(chord(7, 14, 19, 23), hit + 0.58, 0.12);
+    sfxBrass(chord(0, 12, 19, 24, 28), hit + 0.84, 0.95, 0.06);
+    [[0.34, 87.31], [0.58, 98], [0.84, 65.41]].forEach(([d, f]) => {
+        sfxTone({ freq: f * 2, when: hit + d, dur: 0.4, gain: 0.3, type: 'triangle' });
+        sfxTone({ freq: 140, when: hit + d, dur: 0.16, gain: 0.35, slideTo: 48 });
     });
 
-    playTone({
-        freq: 900,
-        type: 'triangle',
-        when: t,
-        dur: 0.030,
-        gain: 0.012,
-        slideTo: 1120
-    });
+    /* glitter over the last chord */
+    [24, 28, 31, 36, 40, 43, 48].forEach((s, i) => sfxBell(C * Math.pow(2, s / 12), hit + 0.92 + i * 0.075, 0.07, 0.8, -0.6 + i * 0.2));
 
-    playTone({
-        freq: 1380,
-        type: 'sine',
-        when: t + 0.012,
-        dur: 0.045,
-        gain: 0.007,
-        slideTo: 1200
+    /* fireworks */
+    WIN_FIREWORKS.forEach(fw => {
+        const at = t + fw.at / 1000;
+        const pan = (fw.x - 0.5) * 1.6;
+        sfxTone({ freq: 520, when: at - 0.42, dur: 0.38, gain: 0.03, slideTo: 1500, attack: 0.1, pan });
+        sfxTone({ freq: 130, when: at, dur: 0.3, gain: 0.32, slideTo: 42, pan });
+        sfxNoise({ when: at, dur: 0.28, gain: 0.26, filter: 'lowpass', freq: 3400, freqTo: 400, pan, wet: 0.5 });
+        for (let i = 0; i < 9; i++) {
+            sfxNoise({ when: at + 0.14 + Math.random() * 0.5, dur: 0.012, gain: 0.05 + Math.random() * 0.07, freq: 4000 + Math.random() * 3500, q: 3, pan: pan + (Math.random() - 0.5) * 0.5 });
+        }
     });
 }
 
@@ -1478,31 +1461,11 @@ window.lastPlaySfxId = null;
 window.playSfxReady = false;
 
 function runSharedPlaySfx(name) {
-    if (name === 'clear') {
-        unlockSfx();
-        playClearSfx();
-        return;
-    }
-
-    if (name === 'save') {
-        unlockSfx();
-        playSaveCelebration();
-        return;
-    }
-
-    if (name === 'win') {
-        unlockSfx();
-        playWinFanfare();
-    }
-
-    if (name === 'record_pick') {
-        unlockSfx();
-        playRecordPickSfx();
-        return;
-    }
+    if (PLAY_SFX[name]) withSfx(PLAY_SFX[name]);
 }
 
-function emitPlaySfx(name) {
+/* extra is optional: a win carries its result along, so every player sees the celebration */
+function emitPlaySfx(name, extra) {
     if (!name) return;
 
     const payload = {
@@ -1511,9 +1474,11 @@ function emitPlaySfx(name) {
         sourceId: window.playSfxClientId,
         timestamp: Date.now()
     };
+    if (extra) payload.win = extra;
 
     window.lastPlaySfxId = payload.id;
     runSharedPlaySfx(name);
+    if (extra) runWinShow(extra);
     db.ref('playSfx').set(payload);
 }
 
@@ -1530,94 +1495,8 @@ db.ref('playSfx').on('value', snap => {
 
     window.lastPlaySfxId = payload.id;
     runSharedPlaySfx(payload.name);
+    if (payload.win) runWinShow(payload.win);
 });
-
-/* --- MARIO-LIKE DICE ROLL + DECISION CHIME --- */
-function playRollTick(when, flavor = 'play') {
-    const bright = flavor === 'quickgen' ? 1550 : 1320;
-    const base = flavor === 'quickgen' ? 880 : 760;
-
-    playNoiseBurst({
-        when,
-        dur: 0.016,
-        gain: 0.004,
-        highpass: 1600
-    });
-
-    playTone({
-        freq: base + Math.random() * 110,
-        type: 'square',
-        when,
-        dur: 0.018,
-        gain: 0.012,
-        slideTo: bright
-    });
-
-    playTone({
-        freq: bright - 180 + Math.random() * 80,
-        type: 'triangle',
-        when: when + 0.008,
-        dur: 0.016,
-        gain: 0.007
-    });
-}
-
-function playRollDecisionChime(when, flavor = 'play') {
-    const root = flavor === 'quickgen' ? 783.99 : 659.25;
-
-    playTone({
-        freq: root,
-        type: 'triangle',
-        when,
-        dur: 0.07,
-        gain: 0.024
-    });
-
-    playTone({
-        freq: root * 1.25,
-        type: 'triangle',
-        when: when + 0.07,
-        dur: 0.07,
-        gain: 0.024
-    });
-
-    playTone({
-        freq: root * 1.5,
-        type: 'triangle',
-        when: when + 0.14,
-        dur: 0.14,
-        gain: 0.026
-    });
-
-    playNoiseBurst({
-        when: when + 0.03,
-        dur: 0.06,
-        gain: 0.004,
-        highpass: 1900
-    });
-}
-
-function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}) {
-    const ctx = getSfxCtx();
-
-    /* a suspended audio context queues every tick, then dumps them all at once later */
-    if (ctx.state !== 'running') return;
-
-    const startAt = ctx.currentTime + (delayMs / 1000);
-    const totalSec = Math.max(0.14, durationMs / 1000);
-
-    const tickCount = Math.min(24, Math.max(8, Math.round(durationMs / 60)));
-
-    for (let i = 0; i < tickCount; i++) {
-        const p = tickCount === 1 ? 1 : (i / (tickCount - 1));
-        const t = totalSec * 0.84 * Math.pow(p, 1.75);
-        playRollTick(startAt + t, flavor);
-    }
-
-    playRollDecisionChime(startAt + totalSec, flavor);
-}
-
-
 
     // --- DATA ---
     const TYPES = [
@@ -1631,6 +1510,7 @@ function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}
     db.ref('library').on('value', snap => {
         window.appData = snap.val() || {};
         populateDropdowns();
+        renderPickerList(true);
     });
 
     // =====================================================================
@@ -1709,6 +1589,7 @@ function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}
     db.ref('libraryCustom').on('value', snap => {
         window.customLib = snap.val() || {};
         populateDropdowns();
+        renderPickerList(true);
     });
 
     // Reads any Library folder by its path (library/... or libraryCustom/...)
@@ -1764,11 +1645,13 @@ function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}
                 <div class="c-lbl">${escPlay(r.label)}</div>
                 <div class="c-val" id="val-${r.key}">-</div>
                 <div class="c-note" id="note-${r.key}"></div>
+                <button class="search-btn" id="search-${r.key}" title="Search ${escPlay(r.label)}" aria-label="Search ${escPlay(r.label)}" aria-expanded="false" onclick="event.stopPropagation(); safeCall('toggleCardPicker', '${r.id}')">${SEARCH_SVG}</button>
             </div>
         `).join('');
 
         applyDashboardToCards();
         renderLockIcons();
+        closeCardPicker();
 
         /* cards were rebuilt mid-roll (someone edited the Library): keep the roll look going */
         window.activeRollingCards.forEach(key => {
@@ -1901,6 +1784,7 @@ function playDiceRollFx({ delayMs = 0, durationMs = 1000, flavor = 'play' } = {}
         renderLockIcons();
         applyDashboardToCards();
         refreshDashboardInfo();
+        trackUndo('dash');
     });
 
     // Points box + summary line. Held back while cards are rolling so they don't spoil the result.
@@ -2212,11 +2096,17 @@ if (!genSfxReady) {
 
     window.lastQuickGenClicked = null;
 } else {
+            /* CLEAR, UNDO or a switch: stop a roll that is still spinning so it can't overwrite this */
+            window.qgAnimTokens.a++;
+            window.qgAnimTokens.b++;
+            const bar = document.querySelector('.qg-unified-bar');
+            if (bar) bar.classList.remove('qg-roll-active', 'qg-roll-finished');
             renderQGBlockStatic('a', nextA, nextType);
             renderQGBlockStatic('b', nextB, nextType);
         }
 
         window.qgPrev = { a: nextA, b: nextB, t: nextType, stamp: nextStamp };
+        trackUndo('gen');
     });
 
     db.ref('tokens').on('value', snap => {
@@ -2251,7 +2141,8 @@ if (!genSfxReady) {
                 if(sSel && document.activeElement !== sSel) sSel.value = (details[i] && details[i].side) ? details[i].side : "";
             }
         }
-        calculateWinner(dots, r.settings ? r.settings.format : 'BO3');
+        calculateWinner(dots, r.settings?.format || 'BO3');
+        trackUndo('rec');
     });
     
     function renderDots(dots) {
@@ -2545,94 +2436,250 @@ function runGridLightShow(keys) {
     setTimeout(() => grid.classList.remove('lightshow-active'), keys.length * 120 + 700);
 }
 
-function getCelebrationLayer() {
-    let layer = document.getElementById('celebration-layer');
+/* =====================================================================
+   WINNER CELEBRATION (see the CSS block with the same name)
+   ===================================================================== */
+const WIN_HIT_MS = 620;     /* when the name slams in */
+const WIN_END_MS = 5600;    /* when everything fades out */
+const WIN_FIREWORKS = [     /* at = ms from the start, x / y = position on screen (0 to 1) */
+    { at: 1750, x: 0.20, y: 0.24 },
+    { at: 2150, x: 0.80, y: 0.20 },
+    { at: 2650, x: 0.34, y: 0.14 },
+    { at: 3000, x: 0.70, y: 0.30 },
+    { at: 3450, x: 0.14, y: 0.36 },
+    { at: 3700, x: 0.88, y: 0.36 },
+    { at: 4000, x: 0.50, y: 0.13 }
+];
 
-    if (!layer) {
-        layer = document.createElement('div');
-        layer.id = 'celebration-layer';
-        layer.className = 'celebration-layer';
-        document.body.appendChild(layer);
-    }
+const winShow = { run: 0, timers: [], bits: [], sparks: [] };
 
-    return layer;
+function cssColor(name, fallback) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
-function getCelebrationColors() {
-    const styles = getComputedStyle(document.documentElement);
+function stopWinShow() {
+    winShow.run++;
+    winShow.timers.forEach(clearTimeout);
+    winShow.timers = [];
+    const show = document.getElementById('win-show');
+    if (show) show.classList.remove('on');
+    const box = document.getElementById('win-res');
+    if (box) box.classList.remove('win-charging');
+}
+document.addEventListener('pointerdown', () => {
+    /* the first moment is protected so a double click on SAVE can't skip the show */
+    if (winShow.startedAt && performance.now() - winShow.startedAt > 900) stopWinShow();
+}, { passive: true });
 
-    return [
-        styles.getPropertyValue('--theme-green').trim() || '#00ff9d',
-        styles.getPropertyValue('--p1-color').trim() || '#ff4444',
-        styles.getPropertyValue('--p2-color').trim() || '#4488ff',
-        '#ffffff'
-    ];
+/* win = { winner, role: 'p1' | 'p2' | null, a, b, dots: ['A','B',...] } */
+function runWinShow(win) {
+    const show = document.getElementById('win-show');
+    if (!show || !win || !win.winner) return;
+    stopWinShow();
+
+    const run = winShow.run;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const later = (ms, fn) => winShow.timers.push(setTimeout(() => { if (winShow.run === run) fn(); }, ms));
+    const color = win.role === 'p1' ? cssColor('--p1-color', '#ff4444')
+                : win.role === 'p2' ? cssColor('--p2-color', '#4488ff')
+                : cssColor('--theme-green', '#00ff9d');
+    const a = Number(win.a) || 0;
+    const b = Number(win.b) || 0;
+    const sweep = Math.min(a, b) === 0;
+
+    /* fill in the text */
+    show.style.setProperty('--win', color);
+    const letters = Array.from(String(win.winner));
+    const nameEl = document.getElementById('ws-name');
+    nameEl.style.fontSize = Math.max(34, Math.min(190, window.innerHeight * 0.26, window.innerWidth * 0.86 / (Math.max(3, letters.length) * 0.74))) + 'px';
+    nameEl.innerHTML = letters.map((ch, i) => `<span style="--i:${i}">${escPlay(ch)}</span>`).join('');
+    document.getElementById('ws-wins').textContent = sweep ? 'wins in a clean sweep!' : (Math.abs(a - b) === 1 ? 'wins it in the final game!' : 'wins the match!');
+    document.getElementById('ws-score').innerHTML =
+        `<span class="p1">${escPlay(window.p1Name)}</span><strong>${a} – ${b}</strong><span class="p2">${escPlay(window.p2Name)}</span>`;
+
+    winShow.startedAt = performance.now();
+    winShow.bits = [];
+    winShow.sparks = [];
+    show.classList.remove('hit', 'charge');
+    void show.offsetWidth;
+    show.classList.add('on', 'charge');
+
+    const box = document.getElementById('win-res');
+    if (box) box.classList.add('win-charging');
+
+    if (!reduced) startWinCanvas(run, win, color, sweep);
+    later(WIN_HIT_MS, () => {
+        show.classList.add('hit');
+        if (box) box.classList.remove('win-charging');
+    });
+    later(WIN_END_MS, stopWinShow);
 }
 
-function launchConfetti(targetEl) {
-    const layer = getCelebrationLayer();
-    if (!layer) return;
+function startWinCanvas(run, win, color, sweep) {
+    const canvas = document.getElementById('ws-canvas');
+    const ctx = canvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const W = window.innerWidth, H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    layer.classList.remove('active');
-    void layer.offsetWidth;
-    layer.classList.add('active');
+    const palette = [color, color, '#ffffff', '#ffd34d', '#ffb020'];
+    const rand = (min, max) => min + Math.random() * (max - min);
+    const pick = list => list[Math.floor(Math.random() * list.length)];
+    const middle = { x: W / 2, y: H * 0.45 };
+    const unit = Math.max(0.75, Math.min(1.5, Math.min(W, H) / 800));   /* same energy on every screen size */
+    const centerOf = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 
-    const colors = [
-        '#ff4d6d', '#ffd166', '#06d6a0', '#4cc9f0',
-        '#4361ee', '#b5179e', '#ffffff', '#ff8fab',
-        '#72efdd', '#f7b801', '#9b5de5', '#00f5d4'
-    ];
+    /* light from every game the winner took, into the WINNER box, then on to the middle */
+    const boxEl = document.getElementById('win-res');
+    const boxAt = boxEl ? centerOf(boxEl) : { x: W * 0.9, y: H * 0.8 };
+    const winnerDot = win.role === 'p2' ? 'B' : 'A';
+    const comets = [];
+    Object.values(win.dots || {}).forEach((dot, i) => {
+        const el = document.getElementById('dot-' + i);
+        if (dot === winnerDot && el) {
+            const from = centerOf(el);
+            comets.push({ from, to: boxAt, bend: { x: (from.x + boxAt.x) / 2, y: from.y - 130 }, start: comets.length * 60, end: 330 + comets.length * 40, size: 7 });
+        }
+    });
+    comets.push({ from: boxAt, to: middle, bend: { x: boxAt.x, y: middle.y }, start: 430, end: WIN_HIT_MS, size: 12 });
 
-    const width = window.innerWidth;
-    const totalPieces = Math.max(180, Math.floor(width * 0.16));
-
-    for (let i = 0; i < totalPieces; i++) {
-        const piece = document.createElement('span');
-
-        const variants = ['rect', 'slim', 'dot'];
-        const variant = variants[Math.floor(Math.random() * variants.length)];
-
-        piece.className = `confetti-piece ${variant}`;
-        piece.style.left = `${Math.random() * 100}vw`;
-        piece.style.top = `${-10 - Math.random() * 20}vh`;
-        piece.style.background = colors[Math.floor(Math.random() * colors.length)];
-        piece.style.setProperty('--dx', `${-120 + Math.random() * 240}px`);
-        piece.style.setProperty('--rot', `${-540 + Math.random() * 1080}deg`);
-        piece.style.setProperty('--fall', `${1700 + Math.random() * 1800}ms`);
-
-        const delay = Math.random() * 700;
-        piece.style.animationDelay = `${delay}ms`;
-
-        layer.appendChild(piece);
-        setTimeout(() => piece.remove(), 4200);
+    function spark(x, y, vx, vy, life, col, size) {
+        winShow.sparks.push({ x, y, px: x, py: y, vx, vy, life, max: life, col, size });
     }
-
-    for (let side = 0; side < 2; side++) {
-        for (let i = 0; i < 65; i++) {
-            const piece = document.createElement('span');
-            const variants = ['rect', 'slim', 'dot'];
-            const variant = variants[Math.floor(Math.random() * variants.length)];
-
-            piece.className = `confetti-piece ${variant}`;
-            piece.style.left = side === 0 ? `${2 + Math.random() * 8}vw` : `${90 + Math.random() * 8}vw`;
-            piece.style.top = `${78 + Math.random() * 16}vh`;
-            piece.style.background = colors[Math.floor(Math.random() * colors.length)];
-
-            const dxBase = side === 0 ? 80 : -80;
-            piece.style.setProperty('--dx', `${dxBase + (-120 + Math.random() * 240)}px`);
-            piece.style.setProperty('--rot', `${-720 + Math.random() * 1440}deg`);
-            piece.style.setProperty('--fall', `${1400 + Math.random() * 1600}ms`);
-            piece.style.animationDelay = `${Math.random() * 320}ms`;
-
-            layer.appendChild(piece);
-            setTimeout(() => piece.remove(), 4200);
+    function confetti(x, y, angle, speed) {
+        winShow.bits.push({
+            x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+            w: rand(7, 13), h: rand(9, 17), col: pick(palette), round: Math.random() < 0.18,
+            rot: rand(0, 6.3), vr: rand(-7, 7), flip: rand(0, 6.3), vf: rand(6, 14), sway: rand(0, 6.3), life: rand(3.2, 5)
+        });
+    }
+    function cannon(fromLeft, count) {
+        for (let i = 0; i < count; i++) {
+            const angle = -Math.PI / 2 + (fromLeft ? 1 : -1) * rand(0.12, 0.72);
+            confetti(fromLeft ? -10 : W + 10, H * 0.92, angle, rand(650, 1650) * unit);
+        }
+    }
+    function burst(x, y, big) {
+        const main = Math.random() < 0.6 ? color : '#ffd34d';
+        const count = big ? 90 : 64;
+        for (let i = 0; i < count; i++) {
+            const angle = Math.PI * 2 * i / count + rand(-0.05, 0.05);
+            const speed = (i % 3 === 0 ? rand(120, 260) : rand(330, 430)) * unit * (big ? 1.25 : 1);
+            spark(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed, rand(0.75, 1.3), i % 3 === 0 ? '#ffffff' : main, 2.4);
         }
     }
 
-    clearTimeout(window._celebrationLayerTimer);
-    window._celebrationLayerTimer = setTimeout(() => {
-        layer.classList.remove('active');
-    }, 2200);
+    /* what happens when */
+    const cues = [
+        { at: WIN_HIT_MS, go() {
+            for (let i = 0; i < 90; i++) { const an = rand(0, 6.3), sp = rand(300, 1150) * unit; spark(middle.x, middle.y, Math.cos(an) * sp, Math.sin(an) * sp, rand(0.4, 0.9), pick([color, '#ffffff']), 3); }
+            for (let i = 0; i < 70; i++) confetti(middle.x, middle.y, rand(0, 6.3), rand(250, 950) * unit);
+        } },
+        { at: WIN_HIT_MS + 160, go() { cannon(true, 80); cannon(false, 80); } },
+        { at: WIN_HIT_MS + 840, go() { cannon(true, 70); cannon(false, 70); } }
+    ];
+    if (sweep) cues.push({ at: 2800, go() { cannon(true, 90); cannon(false, 90); } });
+    WIN_FIREWORKS.forEach(fw => {
+        const target = { x: fw.x * W, y: fw.y * H };
+        comets.push({ from: { x: target.x + (0.5 - fw.x) * W * 0.12, y: H + 10 }, to: target, bend: { x: target.x, y: H * 0.7 }, start: fw.at - 420, end: fw.at, size: 3.5 });
+        cues.push({ at: fw.at, go() { burst(target.x, target.y, sweep); } });
+    });
+    cues.sort((p, q) => p.at - q.at);
+
+    const startedAt = winShow.startedAt;
+    let last = startedAt;
+
+    function frame(now) {
+        const stopped = winShow.run !== run;
+        if (stopped && !frame.stoppedAt) frame.stoppedAt = now;
+        /* keep drawing during the fade-out, unless a newer show took over the canvas */
+        if (stopped && (now - frame.stoppedAt > 420 || document.getElementById('win-show').classList.contains('on'))) {
+            if (!document.getElementById('win-show').classList.contains('on')) ctx.clearRect(0, 0, W, H);
+            return;
+        }
+
+        const time = now - startedAt;
+        const dt = Math.min(0.04, Math.max(0, (now - last) / 1000));
+        last = now;
+        while (cues.length && cues[0].at <= time) {
+            const cue = cues.shift();
+            if (time - cue.at < 400) cue.go();   /* tab was in the background: skip what was missed */
+        }
+
+        ctx.clearRect(0, 0, W, H);
+
+        /* confetti */
+        for (const p of winShow.bits) {
+            const drag = Math.exp(-1.9 * dt);
+            p.vx *= drag;
+            p.vy = p.vy * drag + 620 * dt;
+            p.sway += dt * 3;
+            p.x += (p.vx + Math.sin(p.sway) * 38) * dt;
+            p.y += p.vy * dt;
+            p.rot += p.vr * dt;
+            p.flip += p.vf * dt;
+            p.life -= dt;
+            const c = Math.cos(p.flip);
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.scale(1, c);
+            ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2));
+            ctx.fillStyle = p.col;
+            if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.w / 2, 0, 6.3); ctx.fill(); }
+            else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            /* darker back side makes the paper look like it is turning */
+            if (c < 0) { ctx.globalAlpha *= 0.32; ctx.fillStyle = '#000'; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); }
+            ctx.restore();
+        }
+        winShow.bits = winShow.bits.filter(p => p.life > 0 && p.y < H + 40);
+
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+
+        /* comets leave sparks behind them */
+        for (const c of comets) {
+            if (time < c.start || time > c.end) continue;
+            const t = Math.pow((time - c.start) / (c.end - c.start), 1.6);
+            const u = 1 - t;
+            const x = u * u * c.from.x + 2 * u * t * c.bend.x + t * t * c.to.x;
+            const y = u * u * c.from.y + 2 * u * t * c.bend.y + t * t * c.to.y;
+            for (let i = 0; i < 3; i++) spark(x + rand(-3, 3), y + rand(-3, 3), rand(-45, 45), rand(-30, 60), rand(0.15, 0.45), color, c.size * 0.45);
+            ctx.globalAlpha = 0.45;
+            ctx.fillStyle = color;
+            ctx.beginPath(); ctx.arc(x, y, c.size * 2.2, 0, 6.3); ctx.fill();
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = '#fff';
+            ctx.beginPath(); ctx.arc(x, y, c.size, 0, 6.3); ctx.fill();
+        }
+
+        /* sparks */
+        for (const s of winShow.sparks) {
+            const drag = Math.exp(-2.4 * dt);
+            s.px = s.x; s.py = s.y;
+            s.vx *= drag;
+            s.vy = s.vy * drag + 170 * dt;
+            s.x += s.vx * dt;
+            s.y += s.vy * dt;
+            s.life -= dt;
+            const k = Math.max(0, s.life / s.max);
+            ctx.globalAlpha = k;
+            ctx.strokeStyle = s.col;
+            ctx.lineWidth = s.size * (0.4 + 0.6 * k);
+            ctx.beginPath();
+            ctx.moveTo(s.x - s.vx * 0.045, s.y - s.vy * 0.045);
+            ctx.lineTo(s.x, s.y);
+            ctx.stroke();
+        }
+        winShow.sparks = winShow.sparks.filter(s => s.life > 0);
+
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
 }
 
 window.rollTokens = window.rollTokens || {};
@@ -2801,6 +2848,327 @@ function renderLockIcons() {
     });
 }
 
+/* =====================================================================
+   CARD SEARCH: the magnifier on each play card
+   ===================================================================== */
+const SEARCH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>';
+const cardPicker = { rollId: null, items: [], active: 0 };
+
+/* ignores leading emoji and symbols, so "🔥 Doubles" sorts under D */
+function pickerSortKey(text) {
+    return text.replace(/^[^\p{L}\p{N}]+/u, '') || text;
+}
+function pickerSquash(text) {
+    return String(text).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+function getPickerRoll() {
+    return (window.playRolls || []).find(r => r.id === cardPicker.rollId) || null;
+}
+
+window.toggleCardPicker = function(rollId) {
+    if (cardPicker.rollId === rollId) return closeCardPicker();
+    closeCardPicker();
+
+    cardPicker.rollId = rollId;
+    const roll = getPickerRoll();
+    if (!roll) return closeCardPicker();
+
+    const input = document.getElementById('card-picker-input');
+    input.value = '';
+    input.placeholder = `Search ${roll.label}...`;
+    input.setAttribute('aria-label', `Search ${roll.label}`);
+
+    document.getElementById('card-picker').classList.add('open');
+    const btn = document.getElementById('search-' + roll.key);
+    if (btn) { btn.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); }
+
+    renderPickerList(true);
+    placeCardPicker();
+    input.focus({ preventScroll: true });
+};
+
+function closeCardPicker() {
+    cardPicker.rollId = null;
+    document.getElementById('card-picker').classList.remove('open');
+    document.querySelectorAll('.search-btn.open').forEach(b => { b.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); });
+}
+
+/* under the card, or above it when there is no room below */
+function placeCardPicker() {
+    const roll = getPickerRoll();
+    if (!roll) return;
+    const card = document.getElementById('card-' + roll.key);
+    if (!card) return closeCardPicker();
+
+    const box = document.getElementById('card-picker');
+    const r = card.getBoundingClientRect();
+    const width = Math.min(window.innerWidth - 16, Math.max(300, r.width));
+    box.style.width = width + 'px';
+
+    const height = box.offsetHeight;
+    const below = window.innerHeight - r.bottom;
+    const top = below >= height + 14 || below >= r.top ? r.bottom + 6 : r.top - height - 6;
+    box.style.left = Math.max(8, Math.min(window.innerWidth - width - 8, r.right - width)) + 'px';
+    box.style.top = Math.max(8, Math.min(window.innerHeight - height - 8, top)) + 'px';
+}
+
+function renderPickerList(jumpToCurrent) {
+    const roll = getPickerRoll();
+    if (!roll) return;
+
+    const query = document.getElementById('card-picker-input').value.trim();
+    const loose = pickerSquash(query);
+    const current = (window.dashState || {})[roll.key];
+
+    let items = getRollEntries(getRollSource(roll))
+        .map(e => ({ text: e.text, note: e.note, sort: pickerSortKey(e.text) }))
+        .sort((a, b) => a.sort.localeCompare(b.sort, undefined, { numeric: true, sensitivity: 'base' }));
+
+    if (query) {
+        const starts = item => pickerSquash(item.sort).startsWith(loose) ? 0 : 1;
+        items = items
+            .filter(item => loose ? pickerSquash(item.text).includes(loose) : item.text.includes(query))
+            .sort((a, b) => starts(a) - starts(b));   /* stable sort: stays alphabetical inside each group */
+    }
+
+    cardPicker.items = items;
+    const currentIdx = items.findIndex(item => sameText(item.text, current));
+    cardPicker.active = jumpToCurrent && currentIdx >= 0 ? currentIdx : 0;
+
+    const mark = text => {
+        const at = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
+        if (at < 0) return escPlay(text);
+        return escPlay(text.slice(0, at)) + '<b>' + escPlay(text.slice(at, at + query.length)) + '</b>' + escPlay(text.slice(at + query.length));
+    };
+
+    document.getElementById('card-picker-list').innerHTML = items.length
+        ? items.map((item, i) => `<div class="picker-item${i === currentIdx ? ' current' : ''}" role="option" data-i="${i}">${mark(item.text)}${item.note ? `<small>${escPlay(item.note)}</small>` : ''}</div>`).join('')
+        : `<div class="picker-empty">${query ? `Nothing matches “${escPlay(query)}”` : 'This list is empty. Add items in the Library.'}</div>`;
+
+    setPickerActive(cardPicker.active, true);
+}
+
+function setPickerActive(index, scroll) {
+    const rows = document.querySelectorAll('#card-picker-list .picker-item');
+    if (!rows.length) return;
+    cardPicker.active = (index + rows.length) % rows.length;
+    rows.forEach((row, i) => row.classList.toggle('active', i === cardPicker.active));
+    if (scroll) rows[cardPicker.active].scrollIntoView({ block: 'nearest' });
+}
+
+function choosePickerItem(index) {
+    const roll = getPickerRoll();
+    const item = cardPicker.items[index];
+    if (!roll || !item) return;
+    closeCardPicker();
+
+    releaseRollingCards([roll.key]);
+    db.ref('dashboard').update({ [roll.key]: item.text, [roll.key + 'Note']: item.note }).catch(err => {
+        console.error('Pick was not saved', err);
+        alert('The pick could not be saved. Check your connection and try again.');
+    });
+    applyDashboardToCards();
+    refreshDashboardInfo();
+    flashSelectedCard(document.getElementById('card-' + roll.key));
+    emitPlaySfx('card_pick');
+}
+
+/* stop the roll animation on some cards so they show the saved value right away */
+function releaseRollingCards(keys) {
+    keys.filter(isCardRolling).forEach(key => {
+        window.rollTokens[key] = (window.rollTokens[key] || 0) + 1;
+        setCardRollingState(key, false);
+        const card = document.getElementById('card-' + key);
+        if (card) card.classList.remove('rolling');
+    });
+}
+
+(function setupCardPicker() {
+    const input = document.getElementById('card-picker-input');
+    const list = document.getElementById('card-picker-list');
+
+    input.addEventListener('input', () => { renderPickerList(false); placeCardPicker(); });
+    input.addEventListener('keydown', e => {
+        if (e.key === 'ArrowDown')    { e.preventDefault(); setPickerActive(cardPicker.active + 1, true); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); setPickerActive(cardPicker.active - 1, true); }
+        else if (e.key === 'Enter')   { e.preventDefault(); choosePickerItem(cardPicker.active); }
+        else if (e.key === 'Escape')  { e.preventDefault(); closeCardPicker(); }
+        else if (e.key === 'Tab')     { closeCardPicker(); }
+    });
+    list.addEventListener('mousemove', e => {
+        const row = e.target.closest('.picker-item');
+        if (row && Number(row.dataset.i) !== cardPicker.active) setPickerActive(Number(row.dataset.i), false);
+    });
+    list.addEventListener('click', e => {
+        const row = e.target.closest('.picker-item');
+        if (row) choosePickerItem(Number(row.dataset.i));
+    });
+    document.addEventListener('pointerdown', e => {
+        if (cardPicker.rollId && !e.target.closest('#card-picker, .search-btn')) closeCardPicker();
+    });
+    window.addEventListener('resize', placeCardPicker);
+    window.addEventListener('scroll', placeCardPicker, { passive: true });
+})();
+
+/* =====================================================================
+   UNDO
+   Every player's page watches the board and remembers what it looked like
+   before each change, so anyone can undo anyone's last roll, pick or clear.
+   There are two separate histories: the play cards and Quick Gen.
+   gen/act tells the other players that a change was a CLEAR or an UNDO.
+   ===================================================================== */
+const UNDO_LIMIT = 30;
+const GEN_UNDO_FIELDS = ['a', 'b', 't', 'titleA', 'titleB', 'x2', 'x3'];
+const undoLog = { play: [], qg: [], last: null, next: null, seen: {}, timer: null };
+
+function undoNow() {
+    return { dash: window.dashState || {}, gen: window.lastGenState || {}, rec: window.recState || {} };
+}
+function newAct(type) {
+    return { type, id: Date.now() + '-' + Math.random().toString(36).slice(2, 8) };
+}
+function genIsEmpty(g) { return (!g.a || g.a === '-') && (!g.b || g.b === '-'); }
+function recIsEmpty(r) { return !r.dots && !r.links && !r.details && !r.replays; }
+
+/* called by the dashboard, gen and record listeners */
+function trackUndo(part) {
+    undoLog.seen[part] = true;
+    if (!undoLog.seen.dash || !undoLog.seen.gen || !undoLog.seen.rec) return;
+    if (!undoLog.last) { undoLog.last = undoNow(); return; }
+    /* two undos in quick succession: finish the first one before looking at the second */
+    const now = undoNow();
+    const actId = snap => (snap.gen.act || {}).id;
+    if (undoLog.timer && actId(undoLog.next) !== actId(undoLog.last) && actId(now) !== actId(undoLog.next)) recordUndoStep(undoLog.next);
+    undoLog.next = now;
+
+    /* a CLEAR changes several places at once: wait a moment so it counts as one step */
+    if (!undoLog.timer) undoLog.timer = setTimeout(() => recordUndoStep(), 150);
+}
+
+function recordUndoStep(upTo) {
+    clearTimeout(undoLog.timer);
+    undoLog.timer = null;
+    if (!undoLog.last) return;
+
+    const before = undoLog.last;
+    const after = undoLog.last = upTo || undoNow();
+
+    const act = after.gen.act && after.gen.act.id !== (before.gen.act || {}).id ? after.gen.act.type : '';
+    const genChanged = ['a', 'b', 't', 'titleA', 'titleB'].some(f => (before.gen[f] || '') !== (after.gen[f] || ''));
+
+    if (act === 'undo_play') {
+        undoLog.play.pop();
+        if (genChanged) undoLog.qg.pop();
+        return renderUndoButtons();
+    }
+    if (act === 'undo_qg') {
+        undoLog.qg.pop();
+        return renderUndoButtons();
+    }
+
+    /* play cards */
+    const cards = {};
+    getAllRollKeys().forEach(k => {
+        const was = before.dash[k] || '-';
+        if (was !== (after.dash[k] || '-')) cards[k] = { text: was, note: before.dash[k + 'Note'] || '' };
+    });
+    const keys = Object.keys(cards);
+    const cleared = act === 'clear_all' && (keys.length || !genIsEmpty(before.gen) || !recIsEmpty(before.rec) || before.dash.locks);
+
+    if (keys.length || cleared) {
+        const rolled = (after.dash.roll || {}).id !== (before.dash.roll || {}).id;
+        const top = undoLog.play[undoLog.play.length - 1];
+        const now = Date.now();
+        /* typing in the Points box is one step, not one per letter */
+        const typing = !rolled && !cleared && keys.length === 1 && top && top.typed === keys[0] && now - top.at < 1500;
+        if (typing) {
+            top.at = now;
+        } else {
+            undoLog.play.push({
+                cards, at: now,
+                typed: !rolled && !cleared && keys.length === 1 ? keys[0] : '',
+                label: cleared ? 'clear' : (rolled ? 'roll' : 'change'),
+                all: cleared ? { gen: before.gen, rec: before.rec, locks: before.dash.locks || null } : null
+            });
+            if (undoLog.play.length > UNDO_LIMIT) undoLog.play.shift();
+        }
+    }
+
+    /* Quick Gen */
+    if (genChanged) {
+        undoLog.qg.push({ gen: before.gen, label: genIsEmpty(after.gen) ? 'clear' : 'roll' });
+        if (undoLog.qg.length > UNDO_LIMIT) undoLog.qg.shift();
+    }
+    renderUndoButtons();
+}
+
+function renderUndoButtons() {
+    [['btn-undo', undoLog.play], ['btn-qg-undo', undoLog.qg]].forEach(([id, steps]) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        const top = steps[steps.length - 1];
+        btn.disabled = !top;
+        btn.title = top ? `Undo last ${top.label}` : 'Nothing to undo';
+    });
+}
+
+function addGenRestore(updates, gen) {
+    GEN_UNDO_FIELDS.forEach(f => { updates['gen/' + f] = gen[f] === undefined ? null : gen[f]; });
+}
+
+function sendUndo(updates) {
+    emitPlaySfx('undo');
+    db.ref().update(updates).catch(err => {
+        console.error('Undo was not saved', err);
+        alert('Undo could not be saved. Check your connection and try again.');
+    });
+    applyDashboardToCards();
+    refreshDashboardInfo();
+}
+
+window.undoPlay = function() {
+    recordUndoStep();
+    const step = undoLog.play[undoLog.play.length - 1];
+    if (!step) return;
+
+    const updates = { 'gen/act': newAct('undo_play') };
+    const keys = Object.keys(step.cards);
+    keys.forEach(k => {
+        updates['dashboard/' + k] = step.cards[k].text;
+        updates['dashboard/' + k + 'Note'] = step.cards[k].note;
+        if (step.cards[k].text === '-') updates['dashboard/locks/' + k] = null;   /* an empty card can't stay locked */
+    });
+
+    /* CLEAR also wiped the locks, Quick Gen and the record. Bring each one back,
+       unless someone already started something new there. */
+    if (step.all) {
+        const now = undoNow();
+        if (step.all.locks && !now.dash.locks) updates['dashboard/locks'] = step.all.locks;
+        if (!genIsEmpty(step.all.gen) && genIsEmpty(now.gen)) addGenRestore(updates, step.all.gen);
+        if (Object.keys(step.all.rec).length && recIsEmpty(now.rec)) updates['record'] = step.all.rec;
+    }
+
+    releaseRollingCards(keys);
+    sendUndo(updates);
+    keys.forEach(k => flashSelectedCard(document.getElementById('card-' + k)));
+};
+
+window.undoQuickGen = function() {
+    recordUndoStep();
+    const step = undoLog.qg[undoLog.qg.length - 1];
+    if (!step) return;
+    const updates = { 'gen/act': newAct('undo_qg') };
+    addGenRestore(updates, step.gen);
+    sendUndo(updates);
+};
+
+/* clears the Quick Gen result only; x2 / x3 stay as they are */
+window.clearQuickGen = function() {
+    emitPlaySfx('clear');
+    db.ref('gen').update({ a: '-', b: '-', t: '', titleA: null, titleB: null, act: newAct('clear_qg') });
+};
+
 window.toggleCardLock = function(key) {
     const turningOn = !isCardLocked(key);
 
@@ -2810,6 +3178,7 @@ window.toggleCardLock = function(key) {
         if (!val || val === '-') return;
     }
 
+    emitPlaySfx(turningOn ? 'lock' : 'unlock');
     db.ref('dashboard/locks/' + key).set(turningOn ? true : null).catch(err => {
         console.error('Lock was not saved', err);
         alert('The lock could not be saved. Check your connection and try again.');
@@ -2881,9 +3250,8 @@ window.rollAll = function() {
     const rollKeys = getAllRollKeys();
     cancelAllRolls();
 
-    document.body.classList.remove('winner-celebrating');
-    const popup = document.getElementById('winner-popup');
-    if (popup) popup.classList.remove('show');
+    closeCardPicker();
+    stopWinShow();
 
     const clearUpdates = {
         'dashboardRoll': null,
@@ -2891,6 +3259,7 @@ window.rollAll = function() {
         'dashboard/locks': null,
         'gen/a': "-", 'gen/b': "-", 'gen/t': "", 'gen/x2': false, 'gen/x3': false,
         'gen/titleA': null, 'gen/titleB': null,
+        'gen/act': newAct('clear_all'),
         'record': null
     };
     rollKeys.forEach(k => {
@@ -3295,12 +3664,7 @@ window.toggleX3 = function() {
     else if (dbVal === 'A') nextVal = 'B';
     else nextVal = '';
 
-    if (typeof emitPlaySfx === 'function') {
-        emitPlaySfx('record_pick');
-    } else {
-        unlockSfx();
-        playRecordPickSfx();
-    }
+    emitPlaySfx(nextVal === 'A' ? 'record_a' : nextVal === 'B' ? 'record_b' : 'record_off');
 
     db.ref(`record/dots/${i}`).set(nextVal);
 
@@ -3337,14 +3701,6 @@ window.toggleX3 = function() {
         }
     }
 
-    if (!winnerSfxReady) {
-        winnerSfxReady = true;
-        lastWinnerSound = winner;
-    } else {
-        if (winner !== '-' && winner !== lastWinnerSound) {
-        }
-        lastWinnerSound = winner;
-    }
 }
 
     /* ===================== REPLAY LINKS + REPLAY STATS ===================== */
@@ -3667,41 +4023,6 @@ window.toggleX3 = function() {
         return out;
     }
 
-    function getWinnerColor(winnerName) {
-        if (winnerName === window.p1Name) return getComputedStyle(document.documentElement).getPropertyValue('--p1-color').trim() || '#ff4444';
-        if (winnerName === window.p2Name) return getComputedStyle(document.documentElement).getPropertyValue('--p2-color').trim() || '#4488ff';
-        return getComputedStyle(document.documentElement).getPropertyValue('--theme-green').trim() || '#00ff9d';
-    }
-
-    function showWinnerPopup(winnerName, color) {
-        const popup = document.getElementById('winner-popup');
-        const popupName = document.getElementById('winner-popup-name');
-        if (!popup || !popupName) return;
-
-        document.documentElement.style.setProperty('--winner-color', color);
-        popupName.innerText = winnerName;
-        popup.classList.remove('show');
-        void popup.offsetWidth;
-        popup.classList.add('show');
-
-        clearTimeout(window._winnerPopupTimer);
-        window._winnerPopupTimer = setTimeout(() => {
-            popup.classList.remove('show');
-        }, 2800);
-    }
-
-    function runPlayWinnerCelebration(color) {
-        document.documentElement.style.setProperty('--winner-color', color);
-        document.body.classList.remove('winner-celebrating');
-        void document.body.offsetWidth;
-        document.body.classList.add('winner-celebrating');
-
-        clearTimeout(window._playWinnerTimer);
-        window._playWinnerTimer = setTimeout(() => {
-            document.body.classList.remove('winner-celebrating');
-        }, 3400);
-    }
-
     function getWinnerRoleByName(name) {
     const raw = String(name || '').trim().toUpperCase();
     if (!raw || raw === '-') return null;
@@ -3726,7 +4047,7 @@ window.toggleX3 = function() {
     }
 
     try {
-        let settings = window.recState?.settings || { mode: 'Regular', format: 'BO3' };
+        let settings = { mode: 'Regular', format: 'BO3', ...(window.recState?.settings || {}) };
         const replays = window.recState?.replays || {};
 
         let payload = {
@@ -3776,15 +4097,25 @@ window.toggleX3 = function() {
         }
         if (!Object.keys(payload.replays).length) delete payload.replays;
 
-        emitPlaySfx('save');
+        runSharedPlaySfx('save');
 
         await db.ref('history').push(payload);
 
-        const winnerColor = getWinnerColor(winner);
-        runPlayWinnerCelebration(winnerColor);
-        showWinnerPopup(winner, winnerColor);
-        emitPlaySfx('win');
-        launchConfetti(document.getElementById('win-res'));
+        if (saveBtn) {
+            saveBtn.innerText = 'SAVED ✓';
+            saveBtn.classList.add('saved');
+        }
+
+        /* sound + celebration, for every player */
+        const dots = [];
+        for (let i = 0; i < count; i++) dots.push(window.recState?.dots?.[i] || '-');
+        emitPlaySfx('win', {
+            winner,
+            role: getWinnerRoleByName(winner),
+            a: dots.filter(d => d === 'A').length,
+            b: dots.filter(d => d === 'B').length,
+            dots
+        });
 
         setTimeout(() => {
             db.ref('record').update({ dots:null, links:null, details:null, replays:null });
@@ -3798,8 +4129,9 @@ window.toggleX3 = function() {
                 saveBtn.dataset.busy = '0';
                 saveBtn.disabled = false;
                 saveBtn.innerText = 'SAVE';
+                saveBtn.classList.remove('saved');
             }
-        }, 900);
+        }, 1400);
     }
 };
 

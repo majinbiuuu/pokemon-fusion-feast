@@ -122,7 +122,8 @@ window.initPresenceSystem = function() {
 
 // --- 4. CONFIG SYNC ---
 window.saveConfig = function(key, val) {
-    window.db.ref('config/' + key).set(val);
+    const write = () => window.db.ref('config/' + key).set(val);
+    return window.trackSave ? window.trackSave(write) : write();     // shows Saving / Saved in Settings
 };
 
 window.db.ref('config').on('value', snap => {
@@ -195,26 +196,36 @@ window.backfillWinnerRoles = function(p1Name, p2Name) {
 
 // --- 5. SCORE & DASHBOARD SYNC ---
 window.modScore = function(p, op) {
+    const adding = op === 'add';
+    const current = parseInt(window.scores[p], 10) || 0;
+    if (!adding && current <= 0) {
+        if (window.playUiSfx) window.playUiSfx('score_empty');
+        return;
+    }
+    // Pitch follows the score, so counting up climbs and counting down falls
+    if (window.emitUiSfx) window.emitUiSfx(adding ? 'score_add' : 'score_sub', { step: adding ? current + 1 : current - 1 });
+
     // Transaction = both players can click at the same time without losing a point.
     // The dashboard listener below updates the DOM (Firebase fires it locally right away).
-    window.db.ref('dashboard/score' + (p==='alb'?'Alb':'Biu')).transaction(current => {
-        const n = parseInt(current, 10) || 0;
-        return op === 'add' ? n + 1 : Math.max(0, n - 1);
+    window.db.ref('dashboard/score' + (p==='alb'?'Alb':'Biu')).transaction(value => {
+        const n = parseInt(value, 10) || 0;
+        return adding ? n + 1 : Math.max(0, n - 1);
     });
 };
 
-// Writes the score and gives it a small bump when it changes (not on first load)
+// Writes the score: it jumps up when a point is added and dips when one is removed (not on first load)
 function setScoreText(id, value) {
     const el = document.getElementById(id);
     if (!el) return;
     const next = String(value);
-    if (el.dataset.ready && el.innerText !== next) {
-        el.classList.remove('bump');
+    const before = el.textContent;
+    if (el.dataset.ready && before !== next) {
+        el.classList.remove('bump', 'dip');
         void el.offsetWidth;
-        el.classList.add('bump');
+        el.classList.add(Number(next) > Number(before) ? 'bump' : 'dip');
     }
     el.dataset.ready = '1';
-    el.innerText = next;
+    el.textContent = next;
 }
 
 window.db.ref('dashboard').on('value', snap => {
