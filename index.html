@@ -17,6 +17,7 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 
   <script src="constants.js"></script>
+  <script src="ui-fx.js"></script>
   <script src="sync-manager.js"></script>
   <script src="theme-manager.js"></script>
   <script src="drag-drop-manager.js"></script>
@@ -52,7 +53,8 @@
         <div class="modal-header">
           <div class="st-head-text">
             <div class="modal-title" id="st-title">Theme</div>
-            <div class="st-sub" id="st-sub">Colours and wallpaper</div>
+            <div class="st-sub" id="st-sub">Colours, wallpaper and saved looks</div>
+            <div class="st-save-state is-saved" id="st-save-state" role="status">All changes saved</div>
           </div>
           <div class="modal-actions">
           <div class="modal-fs-btn" onclick="toggleFullScreen()" title="Toggle Fullscreen">
@@ -65,63 +67,62 @@
         <div class="st-body">
       <div class="st-panel active" id="st-panel-theme">
 
-        <!-- WALLPAPER SECTION (includes Accent + Background color pickers in first tile) -->
+        <!-- SAVED LOOKS -->
         <div class="section-box">
-          <div class="setting-label">Wallpaper</div>
-
-          <div class="wallpaper-grid">
-            <!-- FIRST SQUARE: COLORS -->
-            <div class="wallpaper-tile">
-              <div class="setting-label" style="margin:0; opacity:0.9;">Colors</div>
-
-              <div class="color-row">
-                <div class="color-block">
-                  <div class="color-name">Highlight</div>
-                  <input type="color" id="st-theme-color" class="st-color-lg" onchange="setThemeColor(this.value)">
-                </div>
-
-                <div class="color-block">
-                  <div class="color-name">Wallpaper Tint</div>
-                  <input type="color" id="st-bg-color" class="st-color-lg" onchange="saveConfig('bgColor', this.value)">
-                </div>
-              </div>
-            </div>
-
-            <!-- SECOND SQUARE: DROP ZONE -->
-            <div class="wallpaper-tile">
-              <div class="setting-label" style="margin:0; opacity:0.9;">Drag & Drop</div>
-
-              <div id="drop-zone"
-                   ondragover="dragOverHandler(event)"
-                   ondragleave="dragLeaveHandler(event)"
-                   ondrop="dropHandler(event)">
-                DROP IMAGE HERE
-              </div>
-            </div>
-          </div>
-
-          <!-- URL + Save/Clear -->
+          <div class="setting-label">Saved looks</div>
+          <div class="st-help">A look keeps your colour, tint and wallpaper together. Click one to bring it all back.</div>
+          <div class="look-grid" id="st-looks"></div>
+          <div class="st-empty" id="st-looks-empty">No looks yet. Set things up below, then save them here.</div>
           <div class="flex-row">
-            <input type="text" id="st-bg-url" class="st-input" placeholder="Paste URL..." onchange="saveConfig('bgUrl', this.value)">
-            <button class="st-btn action" onclick="addCurrentToSaved()">Save</button>
-            <button class="st-btn" onclick="saveConfig('bgUrl', '')">Clear</button>
+            <input type="text" id="st-look-name" class="st-input" maxlength="30" placeholder="Name this look (optional)" aria-label="Look name" onkeydown="if(event.key==='Enter') saveLook()">
+            <button class="st-btn action" type="button" onclick="saveLook()">Save current look</button>
           </div>
-
-          <!-- Saved wallpapers -->
-          <div class="saved-grid" id="saved-bg-list"></div>
         </div>
 
-        <!-- THEME QUICK CONTROLS -->
+        <!-- HIGHLIGHT COLOUR -->
         <div class="section-box">
-          <div class="setting-label">Theme Quick Controls</div>
-          <div class="theme-quick-row">
-            <button class="theme-color-btn theme-quick-btn" onclick="window.changeTheme()" type="button" title="Quick Random Theme">
-              <i class="fas fa-palette"></i> Random
-            </button>
+          <div class="setting-label">Highlight colour</div>
+          <div class="swatch-row" id="st-swatches"></div>
+          <div id="st-my-colors" hidden>
+            <div class="range-label swatch-title">Your colours</div>
+            <div class="swatch-row" id="st-my-swatches"></div>
+          </div>
+          <div class="flex-row theme-tools">
+            <label class="st-pick">Custom
+              <input type="color" id="st-theme-color" class="st-color" oninput="previewThemeColor(this.value)" onchange="pickCustomColor(this.value)">
+            </label>
+            <button class="theme-color-btn theme-quick-btn" onclick="changeTheme()" type="button"><i class="fas fa-dice"></i> Random</button>
+            <button class="theme-party-btn theme-quick-btn" onclick="toggleParty()" type="button"><i class="fas fa-infinity"></i> Party</button>
+          </div>
+        </div>
 
-            <button class="theme-party-btn theme-quick-btn" onclick="window.toggleParty()" type="button" title="Party Mode">
-              <i class="fas fa-infinity"></i> Party
-            </button>
+        <!-- WALLPAPER -->
+        <div class="section-box">
+          <div class="setting-label">Wallpaper</div>
+          <div class="st-help">Everything you add stays in this gallery until you remove it.</div>
+          <div class="saved-grid" id="saved-bg-list"></div>
+
+          <button type="button" id="drop-zone"
+                  onclick="document.getElementById('st-bg-file').click()"
+                  ondragover="dragOverHandler(event)"
+                  ondragleave="dragLeaveHandler(event)"
+                  ondrop="dropHandler(event)">
+            <span class="dz-idle"><i class="fas fa-image"></i> Drop pictures here, click to choose, or press Ctrl+V</span>
+            <span class="dz-busy">Adding wallpaper...</span>
+          </button>
+          <input type="file" id="st-bg-file" accept="image/*" multiple hidden onchange="addWallpaperFiles(this.files); this.value=''">
+
+          <div class="flex-row">
+            <input type="text" id="st-bg-url" class="st-input" placeholder="Or paste an image link" aria-label="Image link" onkeydown="if(event.key==='Enter') addWallpaperUrl()">
+            <button class="st-btn action" type="button" onclick="addWallpaperUrl()">Add</button>
+          </div>
+
+          <div class="range-row tint-row">
+            <label class="st-pick">Tint
+              <input type="color" id="st-bg-color" class="st-color" oninput="previewTint()" onchange="saveConfig('bgColor', this.value)">
+            </label>
+            <input type="range" id="st-bg-tint" class="st-range" min="0" max="80" step="5" value="0" oninput="previewTint()" onchange="saveConfig('bgTint', Number(this.value))" aria-label="Tint strength">
+            <span class="range-val" id="st-bg-tint-val">0%</span>
           </div>
         </div>
 
@@ -557,7 +558,7 @@
 
   /* ---------- settings: Display tab + titles ---------- */
   var TAB_INFO = {
-    theme:   ['Theme',   'Colours and wallpaper'],
+    theme:   ['Theme',   'Colours, wallpaper and saved looks'],
     players: ['Players', 'Who you are, names and colours'],
     display: ['Display', 'Glass, text size, chat position and screen'],
     mascots: ['Mascots', 'Pok\u00e9mon running across the screen']

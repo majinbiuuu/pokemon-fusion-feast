@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<script src="ui-fx.js"></script>
 <style>
   :root {
     --accent: #00ff9d;
@@ -66,6 +67,8 @@
   .mirror-stage { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 10px; }
   .mirror-col {
     container-type: inline-size;
+    position: relative;
+    isolation: isolate;
     min-width: 0;
     min-height: 0;
     display: flex;
@@ -76,7 +79,7 @@
     background: var(--glass);
     border: 1px solid var(--line);
     backdrop-filter: blur(14px);
-    --side: var(--p1-color);
+     --accent: var(--side);
   }
   .mirror-col.p2 { --side: var(--p2-color); }
 
@@ -90,7 +93,9 @@
     background: rgba(0,0,0,0.45);
     border: 1px solid color-mix(in srgb, var(--side) 55%, transparent);
   }
-  .mirror-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--side); font-size: clamp(18px, 6cqi, 30px); font-weight: 900; text-transform: uppercase; }
+  .mirror-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; color: var(--side); font-size: clamp(18px, 6cqi, 30px); font-weight: 900; text-transform: uppercase; }
+  .mirror-name.name-wrap { white-space: normal; overflow-wrap: anywhere; line-height: 1.05; }
+  .column-canvas { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
   .mirror-score { font-size: clamp(28px, 9cqi, 46px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
   .mirror-battle-btn { flex: 0 0 auto; width: 40px; height: 40px; padding: 0; color: var(--accent); }
   .mirror-battle-btn svg { width: 22px; height: 22px; }
@@ -118,9 +123,11 @@
   }
   .mirror-slot:not(.filled) { display: flex; align-items: center; justify-content: center; }
   .mirror-slot:not(.filled)::before { content: counter(slot); color: #4a4f57; font-size: 22px; font-weight: 900; }
-  .mirror-slot.filled { border: 1px solid var(--side); background: radial-gradient(circle, color-mix(in srgb, var(--side) 18%, transparent), rgba(10,10,12,0.85) 70%); }
-  .mirror-slot img { position: absolute; inset: 4px 4px 20px; width: calc(100% - 8px); height: calc(100% - 24px); object-fit: contain; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.75)); }
-  .mirror-slot-name { position: absolute; left: 0; right: 0; bottom: 3px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: clamp(10px, 3cqi, 14px); font-weight: 800; text-transform: uppercase; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+  .mirror-slot.filled { border: 1px solid var(--side); background: radial-gradient(circle, color-mix(in srgb, var(--side) 18%, transparent), rgba(10,10,12,0.42) 70%); }
+  .mirror-slot img { position: absolute; inset: 5px; width: calc(100% - 10px); height: calc(100% - 10px); object-fit: contain; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.75)); }
+  .mirror-slot-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 6px 5px; text-align: center; font-size: clamp(11px, 3.4cqi, 15px); font-weight: 800; line-height: 1.1; background: linear-gradient(transparent, rgba(0,0,0,0.85) 45%); opacity: 0; transform: translateY(6px); transition: opacity 0.15s, transform 0.15s; pointer-events: none; }
+  .mirror-slot:hover .mirror-slot-name { opacity: 1; transform: none; }
+  @media (hover: none) { .mirror-slot-name { opacity: 1; transform: none; } }
 
   @media (max-width: 700px) {
     .mirror-thumb, .mirror-vol-wrap { display: none; }
@@ -153,7 +160,7 @@
   </div>
 
   <div class="mirror-stage">
-    <div class="mirror-col p1">
+    <div class="mirror-col p1" id="mirror-col-alb">
       <div class="mirror-score-card">
         <div id="mirror-p1-name" class="mirror-name">P1</div>
         <div id="mirror-p1-score" class="mirror-score">0</div>
@@ -163,7 +170,7 @@
       </div>
       <div id="mirror-slots-alb" class="mirror-slots"></div>
     </div>
-    <div class="mirror-col p2">
+    <div class="mirror-col p2" id="mirror-col-biu">
       <div class="mirror-score-card">
         <div id="mirror-p2-name" class="mirror-name">P2</div>
         <div id="mirror-p2-score" class="mirror-score">0</div>
@@ -381,6 +388,10 @@ async function popupSendColumn(side) {
 buildMirrorSlots('mirror-slots-alb');
 buildMirrorSlots('mirror-slots-biu');
 
+initFitNames('.mirror-name');
+initColumnFx('mirror-col-alb', 'mirror-slots-alb');
+initColumnFx('mirror-col-biu', 'mirror-slots-biu');
+
 const startVol = getOpenerVolume();
 document.getElementById('mirror-vol-slider').value = startVol;
 updateVolumeIcon(startVol);
@@ -405,15 +416,15 @@ db.ref('config').on('value', snap => {
   if (c.p1Color) document.documentElement.style.setProperty('--p1-color', c.p1Color);
   if (c.p2Color) document.documentElement.style.setProperty('--p2-color', c.p2Color);
 
-  if (c.bgUrl) {
-    document.body.style.backgroundImage = `url('${c.bgUrl}')`;
-  } else {
-    document.body.style.backgroundImage = 'none';
+  const base = c.bgColor || '#090909', tint = Number(c.bgTint) || 0;
+  const layers = [];
+  if (c.bgUrl && tint) {
+    const veil = `color-mix(in srgb, ${base} ${tint}%, transparent)`;
+    layers.push(`linear-gradient(${veil}, ${veil})`);
   }
-
-  if (c.bgColor) {
-    document.body.style.backgroundColor = c.bgColor;
-  }
+  if (c.bgUrl) layers.push(`url('${c.bgUrl}')`);
+  document.body.style.backgroundImage = layers.join(', ') || 'none';
+  document.body.style.backgroundColor = base;
 });
 
 db.ref('dashboard').on('value', snap => {

@@ -307,13 +307,9 @@ html, body {
 .mini-slot img { width: 120%; height: 120%; object-fit: contain; }
 .mini-slot.empty { opacity: 0.2; border-style: dashed; }
 
-.slot { flex: 1; min-height: 65px; background: rgba(8,8,8,0.6); border: 1px dashed #333; border-radius: 8px; display: flex; align-items: center; justify-content: center; transition: 0.2s; position: relative; overflow: hidden; }
-.slot:hover { border-color: var(--accent); box-shadow: 0 0 10px var(--accent); }
-.slot.drag-over { border-color: var(--accent) !important; background: rgba(255,255,255, 0.05) !important; box-shadow: 0 0 15px var(--accent); transform: scale(1.02); }
-.slot.filled { border-style: solid; border-color: var(--accent); box-shadow: 0 0 10px var(--accent); background: rgba(17,17,17,0.8); }
-.slot.dragging { opacity: 0.35; }
+.slot { flex: 1; min-height: 65px; background: rgba(8,8,8,0.6); border: 1px dashed #333; border-radius: 8px; display: flex; align-items: center; justify-content: center; transition: border-color 0.2s, background 0.2s, box-shadow 0.2s, transform 0.2s; position: relative; overflow: hidden; }
 @keyframes snapIn { 0% { transform: scale(0.5); opacity: 0; } 70% { transform: scale(1.1); } 100% { transform: scale(1); opacity: 1; } }
-.slot img { height: 90%; width: auto; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.8)); z-index: 2; pointer-events: none; animation: snapIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+.slot img { height: 90%; width: auto; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.8)); z-index: 2; pointer-events: none; transition: transform 0.2s; animation: snapIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
 .slot-txt { display: none; }
 
 .col-btn.clear-btn { width: 100%; padding: 10px; background: #1a1a1a; border: 1px solid #333; color: #666; font-weight: 800; cursor: pointer; border-radius: 8px; font-size: 0.75rem; letter-spacing: 1px; transition: 0.2s; margin-top: 5px;}
@@ -493,76 +489,6 @@ html, body {
 .st-panel{ display:none; margin-top: 15px; }
 .st-panel.active{ display:block; }
 
-/* --- WALLPAPER GRID (Theme tab) --- */
-.wallpaper-grid{
-  display:grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-}
-
-.wallpaper-tile{
-  background: rgba(255,255,255,0.03);
-  border: 1px solid rgba(255,255,255,0.05);
-  border-radius: 12px;
-  padding: 16px;
-  display:flex;
-  flex-direction:column;
-  gap: 12px;
-}
-
-/* Big color pickers inside the wallpaper tile */
-.color-row{
-  display:flex;
-  gap: 14px;
-  align-items:flex-start;
-  justify-content:space-between;
-}
-
-.color-block{
-  flex:1;
-  display:flex;
-  flex-direction:column;
-  gap: 8px;
-}
-
-.color-name{
-  font-size: 0.75rem;
-  font-weight: 800;
-  color: #aaa;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-
-.st-color-lg{
-  width: 100%;
-  height: 46px;
-  padding: 0;
-  background: none;
-  border: 1px solid #333;
-  border-radius: 10px;
-  cursor: pointer;
-  overflow: hidden;
-}
-
-/* Keep drop-zone nice inside tile */
-#drop-zone{
-  border: 2px dashed #444;
-  border-radius: 10px;
-  background: rgba(0,0,0,0.3);
-  padding: 25px;
-  text-align: center;
-  color: #666;
-  font-weight: 700;
-  font-size: 0.8rem;
-  transition: 0.2s;
-  cursor: default;
-}
-#drop-zone.drag-over{
-  border-color: var(--accent);
-  background: rgba(0, 255, 157, 0.1);
-  color: var(--accent);
-}
-
 /* --- THEME QUICK CONTROLS (wide buttons) --- */
 #settings-modal .theme-quick-row{
   display:flex;
@@ -598,10 +524,7 @@ html, body {
   border-color:var(--accent);
 }
 
-/* Mobile: stack wallpaper tiles */
-@media (max-width: 700px) {
-  .wallpaper-grid{ grid-template-columns: 1fr; }
-}
+
 
 /* Header */
 .modal-header{
@@ -753,29 +676,6 @@ html, body {
     color: #fff; 
     box-shadow: 0 0 15px rgba(0,0,0,0.5); 
 }
-
-/* Drag Drop Zone */
-#drop-zone {
-    border: 2px dashed #444; border-radius: 8px; background: rgba(0,0,0,0.3);
-    padding: 25px; text-align: center; color: #666; font-weight: 700; font-size: 0.8rem;
-    transition: 0.2s; cursor: default;
-}
-#drop-zone.drag-over { border-color: var(--accent); background: rgba(0, 255, 157, 0.1); color: var(--accent); }
-
-/* Saved Wallpapers */
-.saved-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 5px; }
-.saved-thumb { 
-    aspect-ratio: 16/9; background: #111; border: 1px solid #333; border-radius: 6px; 
-    cursor: pointer; background-size: cover; background-position: center; position: relative;
-    transition: 0.2s;
-}
-.saved-thumb:hover { border-color: var(--accent); transform: scale(1.05); }
-.del-thumb {
-    position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; background: #f44336; 
-    color: white; border-radius: 50%; font-size: 10px; display: flex; align-items: center; justify-content: center;
-    opacity: 0; transition: 0.2s;
-}
-.saved-thumb:hover .del-thumb { opacity: 1; }
 
 /* --- PRESENCE MARKERS (DOT ONLY) --- */
 .tab-badges {
@@ -1223,43 +1123,7 @@ html, body {
 
 /* --- GLOWING NAME OVERLAY --- */
 
-/* 1. Ensure slots allow positioning */
-.slot {
-    position: relative !important;
-}
-
-/* 2. The Text Style */
-.slot-overlay-name {
-    position: absolute;
-    bottom: 2px;
-    left: 0;
-    width: 100%;
-    text-align: center;
-    
-    font-size: 0.8rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    /* 1. FACE COLOR: White looks best with a black outline */
-    color: #fff; 
-
-    white-space: normal;
-    line-height: 1;
-    
-    /* 2. LAYERING THE EFFECTS */
-    text-shadow: 
-        /* LAYER A: Heavy Black Outline (Sharp, no blur) */
-        2px 0 0 #000, -2px 0 0 #000, 0 2px 0 #000, 0 -2px 0 #000,
-        1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000,
-        
-        /* LAYER B: The Glow (Blurred, using your variable) */
-        0 0 15px var(--accent),
-        0 0 25px var(--accent);
-
-    z-index: 10;
-    white-space: nowrap;
-    overflow: hidden;
-    padding: 0 5px;
-}
+/* slot names: see COLUMNS V6 at the end of this file */
 
 /* --- MASCOT SYSTEM V2 (Multiple Entry Points) --- */
 
@@ -1485,7 +1349,7 @@ html {
     padding: 0;
     box-sizing: border-box;
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: auto auto minmax(min-content, 1fr) auto;   /* tabs keep their size, score cards take what is left */
     align-items: center;
     gap: 10px;
     background: none;
@@ -1834,8 +1698,7 @@ html {
     font-size: 14px;
 }
 #settings-modal .st-input:focus { border-color: var(--accent); background: rgba(0, 0, 0, 0.5); }
-#settings-modal .st-color,
-#settings-modal .st-color-lg {
+#settings-modal .st-color {
     height: 38px;
     padding: 2px;
     box-sizing: border-box;
@@ -1890,19 +1753,6 @@ html {
     color: #fff;
     box-shadow: none;
 }
-
-#settings-modal .wallpaper-tile {
-    background: rgba(0, 0, 0, 0.22);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 12px;
-}
-#settings-modal #drop-zone {
-    border-radius: 10px;
-    border: 1px dashed rgba(255, 255, 255, 0.2);
-    background: rgba(0, 0, 0, 0.25);
-    color: #8f99a3;
-}
-#settings-modal .saved-thumb { border-radius: 8px; }
 
 /* Display tab controls */
 .range-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
@@ -2154,11 +2004,14 @@ html.page-zoomed .col-c .tab-content > iframe {
 .top-score-box.p2-win { --streak-color: var(--p2-color, #4488ff); }
 
 .top-score-box {
-    --card-w: 184px;
+    --card-min: 160px;
+    --card-max: 340px;      /* the card grows with the name, up to this */
     position: relative;
     isolation: isolate;
     overflow: hidden;
-    width: var(--card-w);
+    width: auto;
+    min-width: var(--card-min);
+    max-width: var(--card-max);
     height: var(--row2-item-h);
     box-sizing: border-box;
     padding: 0 16px;
@@ -2179,17 +2032,18 @@ html.page-zoomed .col-c .tab-content > iframe {
     min-width: 0;
 }
 .ts-id { flex: 1 1 auto; min-width: 0; }
+/* the name is never cut: ui-fx.js shrinks the text when the card runs out of room */
 .ts-name {
     overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 25px;
     font-weight: 800;
     line-height: 1.2;
-    letter-spacing: 1px;
+    letter-spacing: 0.03em;
     text-transform: uppercase;
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
 }
+.ts-name.name-wrap { white-space: normal; overflow-wrap: anywhere; line-height: 1.05; }
 .ts-score {
     flex: none;
     min-width: 40px;
@@ -2208,22 +2062,31 @@ html.page-zoomed .col-c .tab-content > iframe {
     35%  { transform: scale(1.22); }
     100% { transform: scale(1); }
 }
+.ts-score.dip { animation: scoreDip 0.36s ease-out; }
+@keyframes scoreDip {
+    0%   { transform: none; opacity: 1; }
+    40%  { transform: translateY(5px) scale(0.86); opacity: 0.55; }
+    100% { transform: none; opacity: 1; }
+}
 
-/* + / - : folded away, slides in when the card is hovered or focused.
-   The card has a fixed width, so nothing around it moves. */
+/* + / - only show on hover. Their space is always kept, so the name never moves.
+   Until then the score sits over that empty space, and slides left to make room. */
 .ts-ctrls {
     flex: none;
     display: flex;
     flex-direction: column;
     gap: 4px;
-    width: 0;
-    margin-left: 0;
+    margin-left: 10px;
     opacity: 0;
-    overflow: hidden;
-    transition: width 0.2s ease, margin-left 0.2s ease, opacity 0.15s ease;
+    transition: opacity 0.15s ease;
+}
+@media (hover: hover) {
+    .ts-score { translate: 36px; transition: translate 0.2s ease; }
 }
 .top-score-box:hover .ts-ctrls,
-.top-score-box:focus-within .ts-ctrls { width: 26px; margin-left: 10px; opacity: 1; }
+.top-score-box:has(:focus-visible) .ts-ctrls { opacity: 1; }
+.top-score-box:hover .ts-score,
+.top-score-box:has(:focus-visible) .ts-score { translate: 0; }
 .mini-plus {
     width: 26px;
     height: 23px;
@@ -2237,15 +2100,13 @@ html.page-zoomed .col-c .tab-content > iframe {
     color: #fff;
     font: 700 15px/1 'Segoe UI', sans-serif;
     cursor: pointer;
-    transition: background 0.15s, color 0.15s;
+    transition: background 0.15s, color 0.15s, transform 0.1s;
 }
+.mini-plus:active { transform: scale(0.88); }
 .mini-plus:hover { background: var(--accent); color: #000; }
 .mini-plus:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-/* touch screens cannot hover: keep the buttons out */
-@media (hover: none) {
-    .ts-ctrls { width: 26px; margin-left: 10px; opacity: 1; }
-}
+@media (hover: none) { .ts-ctrls { opacity: 1; } }
 
 /* ---------- win streak ---------- */
 .streak-canvas {
@@ -2490,21 +2351,20 @@ html.page-zoomed .col-c .tab-content > iframe {
 /* ===================== V5: NARROWER WINDOWS ===================== */
 /* everything steps down together, so nothing gets cut off */
 @media (max-width: 1600px) {
-    .top-score-box { --card-w: 172px; }
+    .top-score-box { --card-min: 150px; }
 }
 @media (max-width: 1100px) {
-    .top-score-box { --card-w: 150px; padding: 0 12px; }
-    .ts-name { font-size: 15px; }
+    .top-score-box { --card-min: 126px; padding: 0 12px; }
+    .ts-name { font-size: 21px; }
     .ts-score { font-size: 32px; min-width: 34px; margin-left: 8px; }
     .np-art { width: 60px; height: 44px; }
     .top-center-inner { gap: 8px; }
 }
 @media (max-width: 960px) {
-    .top-score-box { --card-w: 122px; padding: 0 10px; }
-    .ts-name { font-size: 14px; letter-spacing: 0.5px; }
+    .top-score-box { --card-min: 112px; padding: 0 9px; }
+    .ts-name { font-size: 18px; }
+    .ts-ctrls { margin-left: 6px; }
     .ts-score { font-size: 27px; min-width: 28px; margin-left: 6px; }
-    .top-score-box:hover .ts-ctrls,
-    .top-score-box:focus-within .ts-ctrls { margin-left: 6px; }
     .ts-pips i { width: 7px; }
     .top-center-inner .tab-bar { gap: 2px; padding: 0; }
     .top-center-inner .tab { width: 38px; }
@@ -2515,7 +2375,7 @@ html.page-zoomed .col-c .tab-content > iframe {
     .np-widget #top-play-btn { width: 36px; height: 36px; }
 }
 @media (max-width: 800px) {
-    .top-score-box { width: auto; min-width: 0; }
+    .top-score-box { min-width: 0; max-width: none; }
     .top-center-inner .tab-bar { justify-content: center; }
     .np-widget { grid-column: 1 / -1; justify-self: center; }
     .np-art { width: 78px; }
@@ -2524,10 +2384,10 @@ html.page-zoomed .col-c .tab-content > iframe {
 @media (prefers-reduced-motion: reduce) {
     .top-score-box::before,
     .top-score-box::after,
-    .ts-score.bump { animation: none !important; }
+    .ts-score.bump,
+    .ts-score.dip { animation: none !important; }
 }
 
-/* ===================== COLUMNS: fit any screen height ===================== */
 /* ===================== COLUMNS: fit any screen height ===================== */
 @media (min-width: 801px) {
     .stage { grid-template-rows: minmax(0, 1fr); }
@@ -2596,3 +2456,257 @@ html.page-zoomed .col-c .tab-content > iframe {
 .col-battle-btn.failed { background: var(--red); border-color: var(--red); color: #fff; }
 @keyframes colPulse { to { opacity: 1; } }
 .col-p.collapsed-view .col-actions { display: none; }
+
+/* =====================================================================
+   COLUMNS V6 - fire behind the columns, names on hover, drag & drop
+   The fire itself is drawn by ui-fx.js, its levels are at the top there.
+   ===================================================================== */
+
+/* ---------- fire: sits behind everything in the column ---------- */
+.col-p { position: relative; isolation: isolate; }
+.column-canvas {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    pointer-events: none;
+}
+.col-p { transition: max-height 0.4s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.5s ease, box-shadow 0.5s ease; }
+.col-p.fire-1 { border-color: color-mix(in srgb, var(--accent) 22%, var(--glass-border)); }
+.col-p.fire-2 { border-color: color-mix(in srgb, var(--accent) 34%, var(--glass-border)); }
+.col-p.fire-3 { border-color: color-mix(in srgb, var(--accent) 46%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 14%, transparent); }
+.col-p.fire-4 { border-color: color-mix(in srgb, var(--accent) 58%, transparent); box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 22%, transparent); }
+.col-p.fire-5 { border-color: color-mix(in srgb, var(--accent) 72%, transparent); box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 32%, transparent); }
+.col-p.fire-6 { border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 0 40px color-mix(in srgb, var(--accent) 48%, transparent); }
+
+/* full team: two lights run around the edge, like a 5 win streak */
+.col-p.fire-6::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 2px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(from var(--streak-angle),
+        transparent 0 14%, var(--accent) 38%, #fff 47%, transparent 50% 64%,
+        var(--accent) 88%, #fff 97%, transparent 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation: streakOrbit 2.4s linear infinite;
+}
+
+/* ---------- slots: see-through enough for the fire to show ---------- */
+.slot { background: rgba(6, 8, 12, 0.34); }
+.slot.filled {
+    border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+    background: rgba(6, 8, 12, 0.46);
+}
+.slot:hover { border-color: var(--accent); }
+.slot.filled:hover { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 50%, transparent); cursor: grab; }
+.slot.filled:hover img { transform: scale(1.07) translateY(-3px); }
+.col-p.collapsed-view .mini-slot { background: rgba(6, 8, 12, 0.42); }
+
+.col-p .col-battle-btn:not(:hover):not(.sent):not(.failed),
+.col-p .col-popout-btn:not(:hover) { background: rgba(6, 8, 12, 0.7); }
+
+/* ---------- name: only on hover ---------- */
+.slot-overlay-name {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    padding: 16px 6px 6px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.88) 48%);
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.slot:hover .slot-overlay-name { opacity: 1; transform: none; }
+@media (hover: none) { .slot-overlay-name { opacity: 1; transform: none; } }   /* touch screens cannot hover */
+.drag-live .slot-overlay-name { opacity: 0; }
+
+/* ---------- dragging ---------- */
+.drag-ghost {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 100001;
+    width: 0;
+    height: 0;
+    display: none;
+    pointer-events: none;
+    will-change: transform;
+}
+.drag-ghost.show { display: block; }
+.drag-ghost img {
+    position: absolute;
+    left: -58px;
+    top: -66px;
+    width: 116px;
+    height: 116px;
+    object-fit: contain;
+    filter: drop-shadow(0 0 7px var(--accent)) drop-shadow(0 16px 12px rgba(0, 0, 0, 0.55));
+}
+.drag-ghost-glow {
+    position: absolute;
+    left: -80px;
+    top: -86px;
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent) 42%, transparent), transparent 66%);
+}
+.drag-ghost-shadow {
+    position: absolute;
+    left: -34px;
+    top: 58px;
+    width: 68px;
+    height: 13px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), transparent);
+}
+.drag-sparks { position: fixed; inset: 0; z-index: 100000; width: 100%; height: 100%; pointer-events: none; }
+
+.slot.dragging { border-style: dashed; box-shadow: none; }
+.slot.dragging img { opacity: 0.18; filter: grayscale(1); }
+
+/* while something is being dragged, open slots invite it in */
+.drag-live .slot:not(.filled) { border-color: color-mix(in srgb, var(--accent) 60%, transparent); animation: slotInvite 1.1s ease-in-out infinite alternate; }
+@keyframes slotInvite { to { background-color: color-mix(in srgb, var(--accent) 16%, transparent); } }
+.drag-live .slot.drag-over:not(.dragging) {
+    border: 1px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 24%, transparent);
+    box-shadow: inset 0 0 22px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 16px color-mix(in srgb, var(--accent) 60%, transparent);
+    transform: scale(1.03);
+    animation: none;
+}
+.drag-live .slot.filled.drag-over:not(.dragging) img { opacity: 0.35; transform: scale(0.82); }     /* will be swapped */
+.drag-from-column #view-gen.active { box-shadow: inset 0 0 0 2px var(--accent); }                     /* drop here to send it back */
+
+/* landing: squash, bounce and a ring of light */
+.slot.landed img { animation: slotLand 0.5s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes slotLand {
+    0%   { transform: scale(1.35) translateY(-16px); }
+    35%  { transform: scale(1.14, 0.84) translateY(6px); }
+    60%  { transform: scale(0.95, 1.08) translateY(-5px); }
+    100% { transform: none; }
+}
+.slot.landed::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 60px;
+    height: 60px;
+    margin: -30px;
+    border-radius: 50%;
+    border: 3px solid var(--accent);
+    box-shadow: 0 0 16px var(--accent), inset 0 0 16px var(--accent);
+    pointer-events: none;
+    animation: slotRing 0.5s ease-out forwards;
+}
+@keyframes slotRing { from { transform: scale(0.3); opacity: 1; } to { transform: scale(3.4); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .col-p.fire-1, .col-p.fire-2, .col-p.fire-3 { background-image: linear-gradient(to top, color-mix(in srgb, var(--accent) 18%, transparent), transparent 45%); }
+    .col-p.fire-4, .col-p.fire-5, .col-p.fire-6 { background-image: linear-gradient(to top, color-mix(in srgb, var(--accent) 34%, transparent), transparent 90%); }
+    .col-p.fire-6::after,
+    .drag-live .slot:not(.filled),
+    .slot img, .slot.landed img, .slot.landed::after { animation: none; }
+    .slot.landed::after { display: none; }
+}
+
+/* =====================================================================
+   SETTINGS > THEME V2 - saved looks, colours, wallpaper gallery
+   ===================================================================== */
+.st-save-state { display: flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 12.5px; font-weight: 600; color: #b9c2cb; }
+.st-save-state::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; }
+.st-save-state.is-saving::before { background: #ffc84a; animation: savePulse 0.6s ease infinite alternate; }
+.st-save-state.is-offline::before { background: #ffc84a; }
+.st-save-state.is-failed { color: #ff9c9c; }
+.st-save-state.is-failed::before { background: #ff4d4d; }
+.st-save-state button { padding: 2px 10px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: #fff; font: inherit; cursor: pointer; }
+.st-save-state button:hover { background: var(--accent); color: #000; }
+@keyframes savePulse { to { opacity: 0.3; } }
+
+.st-empty { font-size: 13px; color: #aab3bd; }
+#st-panel-theme .section-box { margin-bottom: 14px; }
+.st-pick { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #dfe5ea; }
+.tint-row { margin: 0; }
+
+/* the main button fills each tile, the x sits on top of it */
+.swatch, .look-tile, .saved-thumb { position: relative; }
+.tile-use { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: none; color: #dfe5ea; font: 700 12px 'Segoe UI', sans-serif; cursor: pointer; }
+.tile-use:focus-visible, .tile-del:focus-visible, #drop-zone:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.tile-del {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.75);
+    color: #fff;
+    font: 700 15px/1 'Segoe UI', sans-serif;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s, background 0.15s;
+}
+.swatch:hover .tile-del, .look-tile:hover .tile-del, .saved-thumb:hover .tile-del, .tile-del:focus-visible { opacity: 1; }
+.tile-del:hover { background: #f44336; }
+@media (hover: none) { .tile-del { opacity: 1; } }
+
+.swatch-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.swatch-title { margin: 0 0 8px; }
+.swatch { width: 34px; height: 34px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.swatch.active { box-shadow: 0 0 0 3px #14171c, 0 0 0 5px #fff; }
+.swatch .tile-del { top: -7px; right: -7px; width: 18px; height: 18px; font-size: 12px; background: #000; }
+.swatch .tile-del:hover { background: #f44336; }
+
+.saved-grid, .look-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.saved-thumb, .look-tile {
+    aspect-ratio: 16 / 9;
+    border-radius: 8px;
+    background: #111 center / cover;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+    transition: box-shadow 0.15s;
+}
+.saved-thumb:hover, .look-tile:hover { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.6); }
+.saved-thumb.active, .look-tile.active { box-shadow: 0 0 0 3px var(--accent); }
+.look-tile { border-bottom: 5px solid transparent; }
+.look-tile::before { content: ''; position: absolute; left: 0; right: 0; bottom: -5px; height: 6px; border-radius: 0 0 8px 8px; background: var(--swatch); }
+.look-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 8px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, 0.82)); }
+
+#drop-zone {
+    width: 100%;
+    padding: 18px;
+    border: 1px dashed rgba(255, 255, 255, 0.28);
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.25);
+    color: #c4ccd4;
+    font: 600 13px 'Segoe UI', sans-serif;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+#drop-zone:hover, #drop-zone.drag-over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: #fff; }
+#drop-zone i { margin-right: 6px; }
+#drop-zone .dz-busy { display: none; }
+#drop-zone.busy { pointer-events: none; }
+#drop-zone.busy .dz-idle { display: none; }
+#drop-zone.busy .dz-busy { display: inline; animation: savePulse 0.6s ease infinite alternate; }
+
+/* ---------- each column uses its player's colour instead of the site theme ---------- */
+#col-alb { --accent: var(--p1-color); }
+#col-biu { --accent: var(--p2-color); }

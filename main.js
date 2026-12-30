@@ -1,131 +1,198 @@
 /* main.js */
-/* Entry point: Initializers, Global Event Listeners, and Auto-Labeling */
+/* Entry point: Initializers, Sounds, and Global Event Listeners */
 
 const mainDb = firebase.database(); // Local ref
 window.lastTopVol = 100; // Track last volume for unmuting
 
-/* --- UI SFX (Generator + Column Drop) --- */
+/* --- UI SFX (Score Card, Columns, Drag & Drop, Generator) --- */
+/* All sounds are made here, there are no audio files.
+   Change UI_SFX_VOLUME to make every one of them louder or quieter. */
+const UI_SFX_VOLUME = 0.55;
 let uiSfxCtx = null;
-const UI_SFX_MASTER = 7; // Match play.html SFX_MASTER
+let uiSfxBus = null;
 
 function getUiSfxCtx() {
-    if (!uiSfxCtx) uiSfxCtx = new (window.AudioContext || window.webkitAudioContext)();
-    return uiSfxCtx;
-}
+    if (uiSfxCtx) return uiSfxCtx;
+    const ctx = uiSfxCtx = new (window.AudioContext || window.webkitAudioContext)();
 
-function createUiNoiseBuffer(duration = 0.15) {
-    const ctx = getUiSfxCtx();
-    const buffer = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * duration)), ctx.sampleRate);
-    const data = buffer.getChannelData(0);
+    // sounds -> volume -> limiter -> speakers, plus a little room echo so they are not dry beeps
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -12;
+    limiter.ratio.value = 6;
+    limiter.connect(ctx.destination);
 
-    for (let i = 0; i < data.length; i++) {
-        data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    uiSfxBus = ctx.createGain();
+    uiSfxBus.gain.value = UI_SFX_VOLUME;
+    uiSfxBus.connect(limiter);
+
+    const length = Math.floor(ctx.sampleRate * 0.7);
+    const room = ctx.createBuffer(2, length, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+        const data = room.getChannelData(ch);
+        for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3.2);
     }
-
-    return buffer;
+    const echo = ctx.createConvolver(), echoLevel = ctx.createGain();
+    echo.buffer = room;
+    echoLevel.gain.value = 0.16;
+    uiSfxBus.connect(echo).connect(echoLevel).connect(limiter);
+    return ctx;
 }
 
-function playUiTone({ freq = 440, type = 'sine', when = 0, dur = 0.08, gain = 0.04, slideTo = null }) {
+function playUiTone({ freq = 440, type = 'sine', when = 0, dur = 0.08, gain = 0.1, slideTo = null, attack = 0.005 }) {
     const ctx = getUiSfxCtx();
     const osc = ctx.createOscillator();
     const amp = ctx.createGain();
-
     osc.type = type;
     osc.frequency.setValueAtTime(freq, when);
-
-    if (slideTo) {
-        osc.frequency.exponentialRampToValueAtTime(slideTo, when + dur);
-    }
-
-    const outGain = Math.max(0.0001, gain * UI_SFX_MASTER);
-
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, when + dur);
     amp.gain.setValueAtTime(0.0001, when);
-    amp.gain.exponentialRampToValueAtTime(outGain, when + 0.01);
+    amp.gain.exponentialRampToValueAtTime(gain, when + attack);
     amp.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-
-    osc.connect(amp);
-    amp.connect(ctx.destination);
-
+    osc.connect(amp).connect(uiSfxBus);
     osc.start(when);
     osc.stop(when + dur + 0.02);
 }
 
-function playUiNoiseBurst({ when = 0, dur = 0.08, gain = 0.015, highpass = 900 }) {
+// Filtered noise: short = click, long with a moving filter = whoosh
+function playUiNoise({ when = 0, dur = 0.08, gain = 0.05, filter = 'highpass', freq = 900, slideTo = null, q = 0.8, attack = 0.002 }) {
     const ctx = getUiSfxCtx();
-    const src = ctx.createBufferSource();
-    const filter = ctx.createBiquadFilter();
-    const amp = ctx.createGain();
+    const buffer = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * dur)), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
 
-    src.buffer = createUiNoiseBuffer(dur);
-    filter.type = 'highpass';
-    filter.frequency.value = highpass;
-
-    const outGain = Math.max(0.0001, gain * UI_SFX_MASTER);
-
-    amp.gain.setValueAtTime(outGain, when);
+    const src = ctx.createBufferSource(), shape = ctx.createBiquadFilter(), amp = ctx.createGain();
+    src.buffer = buffer;
+    shape.type = filter;
+    shape.Q.value = q;
+    shape.frequency.setValueAtTime(freq, when);
+    if (slideTo) shape.frequency.exponentialRampToValueAtTime(slideTo, when + dur);
+    amp.gain.setValueAtTime(0.0001, when);
+    amp.gain.exponentialRampToValueAtTime(gain, when + attack);
     amp.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-
-    src.connect(filter);
-    filter.connect(amp);
-    amp.connect(ctx.destination);
-
+    src.connect(shape).connect(amp).connect(uiSfxBus);
     src.start(when);
-    src.stop(when + dur + 0.01);
 }
 
-function playUiSfxNow(name) {
-    const ctx = getUiSfxCtx();
-    const t = ctx.currentTime + 0.01;
-
-    if (name === 'generator_roll') {
-        playUiNoiseBurst({ when: t, dur: 0.016, gain: 0.003, highpass: 1500 });
-        playUiTone({ freq: 760, type: 'square', when: t, dur: 0.030, gain: 0.010, slideTo: 980 });
-        playUiTone({ freq: 980, type: 'triangle', when: t + 0.030, dur: 0.050, gain: 0.012, slideTo: 1280 });
-        playUiTone({ freq: 1310, type: 'triangle', when: t + 0.075, dur: 0.080, gain: 0.013, slideTo: 1560 });
-        return;
-    }
-
-    if (name === 'column_drop') {
-        playUiNoiseBurst({ when: t, dur: 0.012, gain: 0.0025, highpass: 1400 });
-        playUiTone({ freq: 520, type: 'triangle', when: t, dur: 0.035, gain: 0.010, slideTo: 430 });
-        playUiTone({ freq: 690, type: 'sine', when: t + 0.012, dur: 0.055, gain: 0.007, slideTo: 560 });
-    }
-
-        if (name === 'column_remove') {
-        playUiNoiseBurst({ when: t, dur: 0.014, gain: 0.0022, highpass: 1800 });
-        playUiTone({ freq: 680, type: 'triangle', when: t, dur: 0.030, gain: 0.009, slideTo: 420 });
-        playUiTone({ freq: 430, type: 'sine', when: t + 0.018, dur: 0.050, gain: 0.006, slideTo: 260 });
-        return;
-    }
+// Small bell: a soft body with quieter overtones that die away faster
+function playUiBell(freq, when, gain = 0.2, dur = 0.4) {
+    playUiTone({ freq, when, dur, gain });
+    playUiTone({ freq: freq * 2, when, dur: dur * 0.55, gain: gain * 0.35 });
+    playUiTone({ freq: freq * 3.01, when, dur: dur * 0.25, gain: gain * 0.16 });
 }
 
-window.playUiSfx = function(name) {
-    const ctx = getUiSfxCtx();
+function playUiThump(when, gain = 0.3, from = 150, to = 55, dur = 0.12) {
+    playUiTone({ freq: from, slideTo: to, when, dur, gain, attack: 0.003 });
+}
 
-    if (ctx.state === 'suspended') {
-        ctx.resume().then(() => playUiSfxNow(name));
-        return;
+// Notes that always sound good together, so counting up plays a rising tune
+const UI_SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
+const uiNote = (step, base = 523.25) => base * Math.pow(2, UI_SCALE[((step % 10) + 10) % 10] / 12);
+
+const UI_SOUNDS = {
+    // ---------- score card (step = the new score) ----------
+    score_add(t, step) {
+        const tens = step > 0 && step % 10 === 0;
+        const note = tens ? 523.25 : uiNote(step - 1);
+        playUiNoise({ when: t, dur: 0.02, gain: 0.05, freq: 3500 });
+        playUiThump(t, 0.28);
+        playUiBell(note, t, 0.17, 0.22);
+        playUiBell(note * 1.5, t + 0.075, 0.2, 0.5);
+        if (tens) {                                         // 10, 20, 30... get a longer run
+            playUiBell(note * 2, t + 0.15, 0.2, 0.55);
+            playUiBell(note * 2.52, t + 0.225, 0.18, 0.6);
+            playUiBell(note * 3, t + 0.3, 0.18, 0.9);
+        }
+    },
+    score_sub(t, step) {
+        const note = uiNote(step, 392);
+        playUiNoise({ when: t, dur: 0.16, gain: 0.05, filter: 'bandpass', freq: 1400, slideTo: 260 });
+        playUiTone({ freq: note, when: t, dur: 0.12, gain: 0.17, type: 'triangle' });
+        playUiTone({ freq: note * 0.75, slideTo: note * 0.7, when: t + 0.085, dur: 0.24, gain: 0.19, type: 'triangle' });
+        playUiThump(t + 0.085, 0.2, 110, 48, 0.16);
+    },
+    score_empty(t) {                                        // already at 0
+        playUiThump(t, 0.24, 120, 70, 0.07);
+        playUiThump(t + 0.09, 0.2, 105, 60, 0.08);
+    },
+
+    // ---------- drag & drop ----------
+    column_pick(t) {
+        playUiNoise({ when: t, dur: 0.13, gain: 0.07, filter: 'bandpass', freq: 500, slideTo: 2600, attack: 0.03 });
+        playUiTone({ freq: 300, slideTo: 620, when: t, dur: 0.09, gain: 0.16 });
+    },
+    column_hover(t, step) {
+        playUiTone({ freq: uiNote(step, 880), when: t, dur: 0.045, gain: 0.05 });
+    },
+    column_drop(t, step) {                                  // step = how many are in the column now
+        playUiThump(t, 0.42, 190, 58, 0.13);
+        playUiNoise({ when: t, dur: 0.03, gain: 0.1, filter: 'bandpass', freq: 2200 });
+        playUiBell(uiNote(step - 1), t + 0.03, 0.13 + step * 0.012, 0.3 + step * 0.04);
+    },
+    column_full(t) {
+        playUiThump(t, 0.5, 200, 42, 0.3);
+        playUiNoise({ when: t, dur: 0.7, gain: 0.07, filter: 'bandpass', freq: 700, slideTo: 7000, attack: 0.25 });
+        [1, 1.26, 1.5, 2].forEach((m, i) => playUiBell(523.25 * m, t + 0.03 + i * 0.075, 0.17, 0.5));
+        [1, 1.26, 1.5, 2, 3].forEach(m => playUiBell(523.25 * m, t + 0.38, 0.1, 1.1));
+        playUiThump(t + 0.38, 0.4, 130, 40, 0.3);
+    },
+    column_swap(t) {
+        playUiTone({ freq: 420, slideTo: 840, when: t, dur: 0.11, gain: 0.13 });
+        playUiTone({ freq: 840, slideTo: 420, when: t + 0.07, dur: 0.11, gain: 0.13 });
+        playUiThump(t + 0.12, 0.34, 170, 60, 0.11);
+        playUiNoise({ when: t + 0.12, dur: 0.025, gain: 0.07, filter: 'bandpass', freq: 2000 });
+    },
+    column_remove(t) {
+        playUiNoise({ when: t, dur: 0.2, gain: 0.09, filter: 'bandpass', freq: 2800, slideTo: 350, attack: 0.02 });
+        playUiTone({ freq: 700, slideTo: 230, when: t, dur: 0.17, gain: 0.14 });
+        playUiTone({ freq: 340, slideTo: 760, when: t + 0.16, dur: 0.06, gain: 0.12 });     // pop
+    },
+    column_clear(t) {
+        playUiNoise({ when: t, dur: 0.42, gain: 0.11, filter: 'bandpass', freq: 3600, slideTo: 220, attack: 0.04 });
+        [5, 4, 3, 2, 1, 0].forEach((s, i) => playUiTone({ freq: uiNote(s, 440), when: t + i * 0.045, dur: 0.1, gain: 0.09, type: 'triangle' }));
+        playUiThump(t + 0.28, 0.32, 120, 42, 0.2);
+    },
+    column_cancel(t) {
+        playUiNoise({ when: t, dur: 0.15, gain: 0.045, filter: 'bandpass', freq: 1500, slideTo: 420, attack: 0.02 });
+        playUiTone({ freq: 430, slideTo: 260, when: t, dur: 0.13, gain: 0.1 });
+        playUiThump(t + 0.17, 0.16, 130, 75, 0.07);
+    },
+
+    // ---------- generator ----------
+    generator_roll(t) {
+        playUiNoise({ when: t, dur: 0.016, gain: 0.04, freq: 1500 });
+        playUiTone({ freq: 760, type: 'square', when: t, dur: 0.030, gain: 0.10, slideTo: 980 });
+        playUiTone({ freq: 980, type: 'triangle', when: t + 0.030, dur: 0.050, gain: 0.13, slideTo: 1280 });
+        playUiTone({ freq: 1310, type: 'triangle', when: t + 0.075, dur: 0.080, gain: 0.14, slideTo: 1560 });
     }
+};
 
-    playUiSfxNow(name);
+window.playUiSfx = function(name, opts) {
+    const sound = UI_SOUNDS[name];
+    if (!sound) return;
+    const ctx = getUiSfxCtx();
+    const play = () => sound(ctx.currentTime + 0.005, Number(opts && opts.step) || 0);
+    if (ctx.state === 'suspended') ctx.resume().then(play);
+    else play();
 };
 
 window.uiSfxClientId = window.uiSfxClientId || ('uisfx-' + Math.random().toString(36).slice(2) + Date.now());
 window.lastUiSfxId = null;
 window.uiSfxReady = false;
 
-window.emitUiSfx = function(name) {
+// Plays a sound here and on the other player's screen
+window.emitUiSfx = function(name, opts) {
     if (!name) return;
 
     const payload = {
         id: 'uisfx-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
         sound: name,
+        step: Number(opts && opts.step) || 0,
         sourceId: window.uiSfxClientId,
         timestamp: Date.now()
     };
 
     window.lastUiSfxId = payload.id;
-    window.playUiSfx(name);
+    window.playUiSfx(name, opts);
     mainDb.ref('uiSfx').set(payload);
 };
 
@@ -141,41 +208,8 @@ mainDb.ref('uiSfx').on('value', snap => {
     if (!payload || !payload.id || payload.id === window.lastUiSfxId) return;
 
     window.lastUiSfxId = payload.id;
-    window.playUiSfx(payload.sound);
+    window.playUiSfx(payload.sound, { step: payload.step });
 });
-
-/* --- 0. FORCE INJECT STYLES (Fixed Glow to Match Global Theme) --- */
-const nameOverlayStyle = document.createElement('style');
-nameOverlayStyle.innerHTML = `
-    .slot { position: relative !important; }
-    .slot-overlay-name {
-        position: absolute; 
-        bottom: 6px; 
-        left: 0; 
-        width: 100%;
-        text-align: center; 
-        font-size: 0.8rem; 
-        font-weight: 600;
-        text-transform: uppercase; 
-        color: #fff; 
-        pointer-events: none; 
-        z-index: 10;
-        white-space: nowrap; 
-        overflow: hidden; 
-        text-overflow: ellipsis;
-        padding: 0 4px;
-        font-family: 'Segoe UI', sans-serif;
-        
-        /* STRONG NEON GLOW USING GLOBAL THEME COLOR */
-        text-shadow: 
-            0 0 3px var(--theme-green, #00ff9d), 
-            0 0 5px var(--theme-green, #00ff9d),
-            0 0 10px var(--theme-green, #00ff9d),
-            -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
-    }
-`;
-document.head.appendChild(nameOverlayStyle);
-
 
 /* --- 1. UNIVERSAL SMOGON DATA LOADER (All Gens) --- */
 window.smogonData = {};
@@ -326,51 +360,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // --- AUTO-LABELER (Updated Cleaner) ---
-    const observeColumn = (colId) => {
-        const container = document.getElementById(colId);
-        if (!container) return;
-
-        // Run once on load for existing items
-        container.querySelectorAll('.slot.filled img').forEach(img => addLabelToSlot(img.parentElement, img));
-
-        const observer = new MutationObserver((mutations) => {
-            mutations.forEach((mutation) => {
-                mutation.addedNodes.forEach((node) => {
-                    if (node.tagName === 'IMG') {
-                        addLabelToSlot(node.parentElement, node);
-                    }
-                    if (node.nodeType === 1 && (node.classList.contains('filled') || node.querySelector('img'))) {
-                        const img = node.tagName === 'IMG' ? node : node.querySelector('img');
-                        if (img) addLabelToSlot(img.parentElement, img);
-                    }
-                });
-            });
-        });
-
-        observer.observe(container, { childList: true, subtree: true });
-    };
-
-    const addLabelToSlot = (slot, img) => {
-        if (!slot || !img) return;
-        if (slot.querySelector('.slot-overlay-name')) return;
-
-        let rawName = img.dataset.name || img.alt;
-        if (!rawName) {
-            const srcParts = img.src.split('/');
-            const file = srcParts[srcParts.length - 1];
-            // REMOVE .gif, .png, .jpg, .webp
-            rawName = file.replace(/\.(gif|png|jpg|jpeg|webp)$/i, '').replace(/-/g, ' ');
-        }
-        
-        const nameDiv = document.createElement('div');
-        nameDiv.className = 'slot-overlay-name';
-        nameDiv.innerText = rawName;
-        
-        slot.style.position = 'relative'; 
-        slot.appendChild(nameDiv);
-    };
-
     // 0 is a valid saved volume (muted), so only fall back to 100 when nothing usable is stored
     const storedVol = parseInt(localStorage.getItem('music_vol'), 10);
     const savedVol = Number.isNaN(storedVol) ? 100 : Math.max(0, Math.min(100, storedVol));
@@ -391,8 +380,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
     initVolumePopover();
 
-    observeColumn('slots-alb');
-    observeColumn('slots-biu');
+    // ui-fx.js: full names on the score cards, fire behind the columns
+    if (window.initFitNames) window.initFitNames('.ts-name');
+    if (window.initColumnFx) {
+        window.initColumnFx('col-alb', 'slots-alb');
+        window.initColumnFx('col-biu', 'slots-biu');
+    }
 });
 
 // --- 4. MEDIA CONTROLS ---
@@ -596,7 +589,7 @@ window.populateColumnSlots = async function(colSuffix, pokemonList) {
             slot.innerHTML = '';
             slot.appendChild(img);
             
-            // Manual label addition (Observer will catch it anyway, but this is faster)
+            // Name shown on hover
             const nameDiv = document.createElement('div');
             nameDiv.className = 'slot-overlay-name';
             nameDiv.innerText = rawName;
