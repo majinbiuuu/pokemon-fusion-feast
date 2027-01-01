@@ -217,11 +217,31 @@
       <div class="st-panel" id="st-panel-mascots">
 
         <div class="section-box">
-          <div class="setting-label">Pokemon Mascots</div>
+          <div class="setting-label">Pokemon visitors</div>
+          <div class="st-help">A small Pokemon pops up now and then and reacts to rolls, generators, points, wins, losses and music. Click one to pet it. Saved on this device.</div>
           <div class="flex-row">
-            <button class="st-btn" id="mascot-btn-on" onclick="setMascotState(true)">ON</button>
-            <button class="st-btn" id="mascot-btn-off" onclick="setMascotState(false)">OFF</button>
+            <button class="st-btn" type="button" id="mascot-btn-on" onclick="setMascotState(true)">ON</button>
+            <button class="st-btn" type="button" id="mascot-btn-off" onclick="setMascotState(false)">OFF</button>
           </div>
+        </div>
+
+        <div class="section-box">
+          <div class="setting-label">How often</div>
+          <div class="st-help">Rare is about every 8 minutes, Normal every 3, Often every minute. This is only for random visits. Reactions always show.</div>
+          <div class="flex-row">
+            <button class="st-btn" type="button" data-visitor-rate="rare" onclick="setMascotRate('rare')">Rare</button>
+            <button class="st-btn" type="button" data-visitor-rate="normal" onclick="setMascotRate('normal')">Normal</button>
+            <button class="st-btn" type="button" data-visitor-rate="often" onclick="setMascotRate('often')">Often</button>
+          </div>
+          <div class="flex-row">
+            <button class="st-btn action" type="button" onclick="toggleSettings(); callMascot()">Call one now</button>
+          </div>
+        </div>
+
+        <div class="section-box">
+          <div class="setting-label">This week's Pokemon</div>
+          <div class="st-help">A new group comes in every Monday. Click one to call it.</div>
+          <div id="visitor-week"></div>
         </div>
 
       </div>
@@ -561,7 +581,7 @@
     theme:   ['Theme',   'Colours, wallpaper and saved looks'],
     players: ['Players', 'Who you are, names and colours'],
     display: ['Display', 'Glass, text size, chat position and screen'],
-    mascots: ['Mascots', 'Pok\u00e9mon running across the screen']
+    mascots: ['Mascots', 'Pok\u00e9mon that drop in to say hi']
   };
   var origSwitch = window.switchSettingsTab;
   window.switchSettingsTab = function (name) {
@@ -577,7 +597,7 @@
     applyDock();
     applyPageZoom();
     syncChatFontUI();
-  };  
+  };
 
   applyDock();
   applyGlass();
